@@ -1,11 +1,7 @@
 import 'package:flutter/services.dart';
-import 'package:flutter_it/flutter_it.dart';
 import 'package:safe_change_notifier/safe_change_notifier.dart';
 import 'package:wincalc_engine/wincalc_engine.dart';
-import 'package:window_manager/window_manager.dart';
 
-import '../../app/window_size_to_settings_listener.dart';
-import '../../app_config.dart';
 import '../../core/services/calculator_service.dart';
 import '../../core/services/input/paste_parser.dart';
 import 'angle_mode_types.dart';
@@ -33,13 +29,21 @@ class CalculatorHistoryEntry {
 /// 所有计算器页面（标准/科学/程序员）共享同一个 Model 和 Service 实例。
 /// 进入不同页面时通过 [setMode] 切换 CalcEngine 模式。
 class CalculatorModel extends SafeChangeNotifier {
-  CalculatorModel({required CalculatorService service}) : _service = service {
+  CalculatorModel({
+    required CalculatorService service,
+    bool ownsService = true,
+    Future<void> Function(bool enable)? onAlwaysOnTopChanged,
+  }) : _service = service,
+       _ownsService = ownsService,
+       _onAlwaysOnTopChanged = onAlwaysOnTopChanged {
     _service.initialize();
     _service.setMode(CalculatorMode.standard);
-    _refresh();
+    _refresh(refreshHistory: true, refreshMemory: true);
   }
 
   final CalculatorService _service;
+  final bool _ownsService;
+  final Future<void> Function(bool enable)? _onAlwaysOnTopChanged;
 
   CalculatorMode _currentMode = CalculatorMode.standard;
   CalculatorMode get currentMode => _currentMode;
@@ -101,75 +105,87 @@ class CalculatorModel extends SafeChangeNotifier {
 
   bool _isAlwaysOnTop = false;
   bool get isAlwaysOnTop => _isAlwaysOnTop;
-  Size? _savedNormalSize;
 
   /// Optional callback invoked by Ctrl+H shortcut to toggle narrow history sheet
   VoidCallback? onToggleHistoryPanel;
 
-  void _refresh() {
+  void _refresh({bool refreshHistory = false, bool refreshMemory = false}) {
     _display = _service.getPrimaryDisplay();
     _expression = _service.getExpression();
     _hasError = _service.hasError();
     _isInputEmpty = _service.isInputEmpty();
 
-    // 进制值
-    _hexValue = _service.getResultHex();
-    _decValue = _service.getResultDec();
-    _octValue = _service.getResultOct();
-    _binValue = formatBinary(_service.getResultBin());
-    _rawBinary64 = _service.getBinaryDisplay();
+    // 按当前模式按需同步 FFI 状态，避免常规按键产生大量无意义的堆分配
+    if (_currentMode == CalculatorMode.programmer) {
+      _hexValue = _service.getResultHex();
+      _decValue = _service.getResultDec();
+      _octValue = _service.getResultOct();
+      _binValue = formatBinary(_service.getResultBin());
+      _rawBinary64 = _service.getBinaryDisplay();
+      _selectedRadix = _radixFromEngine(_service.getRadix());
+      _wordSize = _wordSizeFromEngine(_service.getWordSize());
+      _value = int.tryParse(_decValue.replaceAll(',', '')) ?? 0;
 
-    // 同步引擎的进制状态
-    _selectedRadix = _radixFromEngine(_service.getRadix());
-    // 同步括号计数
-    _parenCount = _service.getParenthesisCount();
-    // 同步字长
-    _wordSize = _wordSizeFromEngine(_service.getWordSize());
-    // 同步整数值（去除千位分隔符）
-    _value = int.tryParse(_decValue.replaceAll(',', '')) ?? 0;
-    // 同步角度模式
-    final angleType = _service.getAngleType();
-    _angleMode = switch (angleType) {
-      0 => AngleMode.degree,
-      1 => AngleMode.radian,
-      2 => AngleMode.grads,
-      _ => AngleMode.degree,
-    };
-    // 程序员模式选中 BIN 且非错误状态时，主显示区使用格式化后的二进制字符串
-    if (!_hasError &&
-        _currentMode == CalculatorMode.programmer &&
-        _selectedRadix == RadixType.bin) {
-      _display = _binValue;
-    }
-
-    // 同步历史记录（最新在最前）
-    final histCount = _service.getHistoryCount();
-    final histList = <CalculatorHistoryEntry>[];
-    for (int i = histCount - 1; i >= 0; i--) {
-      final expr = _service.getHistoryExpressionAt(i) ?? '';
-      final res = _service.getHistoryResultAt(i) ?? '';
-      if (expr.isNotEmpty || res.isNotEmpty) {
-        histList.add(
-          CalculatorHistoryEntry(
-            engineIndex: i,
-            expression: expr,
-            result: res,
-          ),
-        );
+      // 程序员模式选中 BIN 且非错误状态时，主显示区使用格式化后的二进制字符串
+      if (!_hasError && _selectedRadix == RadixType.bin) {
+        _display = _binValue;
       }
     }
-    _historyItems = List.unmodifiable(histList);
 
-    // 同步多槽位记忆列表
+    if (_currentMode != CalculatorMode.standard) {
+      _parenCount = _service.getParenthesisCount();
+    } else {
+      _parenCount = 0;
+    }
+
+    if (_currentMode == CalculatorMode.scientific) {
+      final angleType = _service.getAngleType();
+      _angleMode = switch (angleType) {
+        0 => AngleMode.degree,
+        1 => AngleMode.radian,
+        2 => AngleMode.grads,
+        _ => AngleMode.degree,
+      };
+    }
+
+    // 同步历史记录（程序员模式无历史；其余模式仅在显式变更或条目数变化时全量读取）
+    if (_currentMode == CalculatorMode.programmer) {
+      if (_historyItems.isNotEmpty) {
+        _historyItems = const [];
+      }
+    } else {
+      final histCount = _service.getHistoryCount();
+      if (refreshHistory || histCount != _historyItems.length) {
+        final histList = <CalculatorHistoryEntry>[];
+        for (int i = histCount - 1; i >= 0; i--) {
+          final expr = _service.getHistoryExpressionAt(i) ?? '';
+          final res = _service.getHistoryResultAt(i) ?? '';
+          if (expr.isNotEmpty || res.isNotEmpty) {
+            histList.add(
+              CalculatorHistoryEntry(
+                engineIndex: i,
+                expression: expr,
+                result: res,
+              ),
+            );
+          }
+        }
+        _historyItems = List.unmodifiable(histList);
+      }
+    }
+
+    // 同步多槽位记忆列表（仅在显式变更或数量变化时全量读取）
     final memCount = _service.getMemoryCount();
-    final memList = <String>[];
-    for (int i = 0; i < memCount; i++) {
-      final val = _service.getMemoryAt(i);
-      if (val != null) {
-        memList.add(val);
+    if (refreshMemory || memCount != _memoryItems.length) {
+      final memList = <String>[];
+      for (int i = 0; i < memCount; i++) {
+        final val = _service.getMemoryAt(i);
+        if (val != null) {
+          memList.add(val);
+        }
       }
+      _memoryItems = List.unmodifiable(memList);
     }
-    _memoryItems = List.unmodifiable(memList);
 
     notifyListeners();
   }
@@ -182,14 +198,15 @@ class CalculatorModel extends SafeChangeNotifier {
   };
 
   /// 设置计算器模式（标准/科学/程序员）
-  void setMode(CalculatorMode mode) {
+  void setMode(CalculatorMode mode, {bool force = false}) {
     if (_isAlwaysOnTop && mode != CalculatorMode.standard) {
       setAlwaysOnTop(false);
     }
+    if (!force && _currentMode == mode) return;
     _currentMode = mode;
     _isFtoEActive = false;
     _service.setMode(mode);
-    _refresh();
+    _refresh(refreshHistory: true, refreshMemory: true);
   }
 
   /// 切换保持在最前面（紧凑叠加层，仅标准模式）
@@ -197,36 +214,7 @@ class CalculatorModel extends SafeChangeNotifier {
     if (_isAlwaysOnTop == enable) return;
     _isAlwaysOnTop = enable;
     notifyListeners();
-
-    if (!AppConfig.windowManagerImplemented) return;
-
-    WindowSizeToSettingsListener? listener;
-    if (di.isRegistered<WindowSizeToSettingsListener>()) {
-      listener = di<WindowSizeToSettingsListener>();
-    }
-
-    try {
-      if (enable) {
-        listener?.suspendSaving = true;
-        if (await windowManager.isMaximized()) {
-          await windowManager.unmaximize();
-        }
-        _savedNormalSize = await windowManager.getSize();
-        await windowManager.setAlwaysOnTop(true);
-        await windowManager.setMinimumSize(const Size(240, 260));
-        await windowManager.setSize(const Size(320, 394));
-      } else {
-        await windowManager.setAlwaysOnTop(false);
-        await windowManager.setMinimumSize(const Size(320, 500));
-        if (_savedNormalSize != null) {
-          await windowManager.setSize(_savedNormalSize!);
-          _savedNormalSize = null;
-        }
-        listener?.suspendSaving = false;
-      }
-    } catch (_) {
-      listener?.suspendSaving = false;
-    }
+    await _onAlwaysOnTopChanged?.call(enable);
   }
 
   Future<void> toggleAlwaysOnTop() => setAlwaysOnTop(!_isAlwaysOnTop);
@@ -301,7 +289,7 @@ class CalculatorModel extends SafeChangeNotifier {
 
   void equals() {
     _service.sendCommand(CMD_EQUALS);
-    _refresh();
+    _refresh(refreshHistory: true);
   }
 
   // 清除
@@ -629,7 +617,7 @@ class CalculatorModel extends SafeChangeNotifier {
       WordSize.byte => CMD_BYTE,
     };
     _service.sendCommand(command);
-    _refresh();
+    _refresh(refreshMemory: true);
   }
 
   // 位翻转操作
@@ -671,13 +659,13 @@ class CalculatorModel extends SafeChangeNotifier {
 
   void setRadix(RadixType radix) {
     _service.setRadix(_radixToEngine(radix));
-    _refresh();
+    _refresh(refreshMemory: true);
   }
 
   // 内存操作
   void memoryClear() {
     _service.memoryClear();
-    _refresh();
+    _refresh(refreshMemory: true);
   }
 
   void memoryRecall() {
@@ -687,17 +675,17 @@ class CalculatorModel extends SafeChangeNotifier {
 
   void memoryAdd() {
     _service.memoryAdd();
-    _refresh();
+    _refresh(refreshMemory: true);
   }
 
   void memorySubtract() {
     _service.memorySubtract();
-    _refresh();
+    _refresh(refreshMemory: true);
   }
 
   void memoryStore() {
     _service.memoryStore();
-    _refresh();
+    _refresh(refreshMemory: true);
   }
 
   void memoryRecallAt(int index) {
@@ -707,33 +695,33 @@ class CalculatorModel extends SafeChangeNotifier {
 
   void memoryAddAt(int index) {
     _service.memoryAddAt(index);
-    _refresh();
+    _refresh(refreshMemory: true);
   }
 
   void memorySubtractAt(int index) {
     _service.memorySubtractAt(index);
-    _refresh();
+    _refresh(refreshMemory: true);
   }
 
   void memoryClearAt(int index) {
     _service.memoryClearAt(index);
-    _refresh();
+    _refresh(refreshMemory: true);
   }
 
   // 历史记录操作
   void loadHistoryAt(int engineIndex) {
     _service.loadHistoryAt(engineIndex);
-    _refresh();
+    _refresh(refreshHistory: true);
   }
 
   void removeHistoryAt(int engineIndex) {
     _service.removeHistoryAt(engineIndex);
-    _refresh();
+    _refresh(refreshHistory: true);
   }
 
   void clearHistory() {
     _service.clearHistory();
-    _refresh();
+    _refresh(refreshHistory: true);
   }
 
   // 剪贴板复制/粘贴
@@ -767,7 +755,9 @@ class CalculatorModel extends SafeChangeNotifier {
 
   @override
   Future<void> dispose() async {
-    _service.dispose();
+    if (_ownsService) {
+      _service.dispose();
+    }
     super.dispose();
   }
 }

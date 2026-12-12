@@ -4,44 +4,82 @@ import 'dart:ui';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
-import '../settings/shared_preferences_keys.dart';
 import '../extensions/target_platform_x.dart';
+import '../settings/shared_preferences_keys.dart';
 
 class WindowSizeToSettingsListener implements WindowListener {
-  WindowSizeToSettingsListener({required SharedPreferences sharedPreferences})
-    : _sp = sharedPreferences;
+  WindowSizeToSettingsListener({
+    required SharedPreferences sharedPreferences,
+    required WindowManager windowManager,
+  }) : _sp = sharedPreferences,
+       _wm = windowManager;
 
   final SharedPreferences _sp;
+  final WindowManager _wm;
 
-  /// Temporarily suspend persisting window size (e.g. during Always-on-Top mode).
+  /// 临时暂停窗口尺寸写入（切换置顶模式动画期间）
   bool suspendSaving = false;
 
-  static Future<WindowSizeToSettingsListener> register({
+  /// 当前是否处于置顶迷你模式（决定尺寸写入普通键还是置顶专用键）
+  bool isAlwaysOnTop = false;
+
+  /// 在窗口首次展示（show）之前恢复已保存的尺寸/最大化/全屏状态，消除启动尺寸闪烁
+  static Future<void> restoreSavedGeometry({
     required SharedPreferences sharedPreferences,
     required WindowManager windowManager,
   }) async {
-    final wm = windowManager;
     final sp = sharedPreferences;
     if (sp.getBool(SPKeys.saveWindowSize) == null) {
       await sp.setBool(SPKeys.saveWindowSize, true);
     }
 
+    if (!(sp.getBool(SPKeys.saveWindowSize) ?? true)) {
+      await windowManager.setSize(const Size(340, 540));
+      return;
+    }
+
     if (sp.getBool(SPKeys.windowFullscreen) ?? false) {
-      await wm.setFullScreen(true);
+      await windowManager.setFullScreen(true);
     } else if (sp.getBool(SPKeys.windowMaximized) ?? false) {
-      await wm.maximize();
+      await windowManager.maximize();
     } else {
       final height = sp.getInt(SPKeys.windowHeight) ?? 540;
       final width = sp.getInt(SPKeys.windowWidth) ?? 340;
-      await wm.setSize(Size(width.toDouble(), height.toDouble()));
+      await windowManager.setSize(Size(width.toDouble(), height.toDouble()));
     }
+  }
 
-    final windowSizeToSettingsListener = WindowSizeToSettingsListener(
-      sharedPreferences: sp,
+  static Future<WindowSizeToSettingsListener> register({
+    required SharedPreferences sharedPreferences,
+    required WindowManager windowManager,
+  }) async {
+    final listener = WindowSizeToSettingsListener(
+      sharedPreferences: sharedPreferences,
+      windowManager: windowManager,
     );
-    wm.addListener(windowSizeToSettingsListener);
+    windowManager.addListener(listener);
+    return listener;
+  }
 
-    return windowSizeToSettingsListener;
+  bool get _canPersistNormal =>
+      !suspendSaving &&
+      !isAlwaysOnTop &&
+      (_sp.getBool(SPKeys.saveWindowSize) ?? false);
+
+  bool get _canPersistSize =>
+      !suspendSaving && (_sp.getBool(SPKeys.saveWindowSize) ?? false);
+
+  Future<void> _saveCurrentSize() async {
+    if (!_canPersistSize) return;
+    final size = await _wm.getSize();
+    if (!_canPersistSize) return;
+    if (isAlwaysOnTop) {
+      await _sp.setInt(SPKeys.aotWindowHeight, size.height.toInt());
+      await _sp.setInt(SPKeys.aotWindowWidth, size.width.toInt());
+    } else {
+      await _sp.setInt(SPKeys.windowHeight, size.height.toInt());
+      await _sp.setInt(SPKeys.windowWidth, size.width.toInt());
+    }
   }
 
   @override
@@ -54,7 +92,11 @@ class WindowSizeToSettingsListener implements WindowListener {
   void onWindowDocked() {}
 
   @override
-  void onWindowEnterFullScreen() => _sp.setBool(SPKeys.windowFullscreen, true);
+  void onWindowEnterFullScreen() {
+    if (_canPersistNormal) {
+      _sp.setBool(SPKeys.windowFullscreen, true);
+    }
+  }
 
   @override
   void onWindowEvent(String eventName) {}
@@ -63,10 +105,18 @@ class WindowSizeToSettingsListener implements WindowListener {
   void onWindowFocus() {}
 
   @override
-  void onWindowLeaveFullScreen() => _sp.setBool(SPKeys.windowFullscreen, false);
+  void onWindowLeaveFullScreen() {
+    if (_canPersistNormal) {
+      _sp.setBool(SPKeys.windowFullscreen, false);
+    }
+  }
 
   @override
-  void onWindowMaximize() => _sp.setBool(SPKeys.windowMaximized, true);
+  void onWindowMaximize() {
+    if (_canPersistNormal) {
+      _sp.setBool(SPKeys.windowMaximized, true);
+    }
+  }
 
   @override
   void onWindowMinimize() {}
@@ -77,40 +127,30 @@ class WindowSizeToSettingsListener implements WindowListener {
   @override
   void onWindowMoved() {}
 
-  // Note: linux does not have window resized, so we need to use window resize
-  // and debounce it
+  // Linux 缺少 onWindowResized 回调，需对 onWindowResize 防抖
   Timer? _debounce;
-  void dispose() => _debounce?.cancel();
+
+  void dispose() {
+    _debounce?.cancel();
+    _wm.removeListener(this);
+  }
+
   @override
   void onWindowResize() {
-    if (suspendSaving) return;
+    if (!_canPersistSize) return;
     if (isLinux) {
       if (_debounce?.isActive ?? false) _debounce?.cancel();
-      _debounce = Timer(const Duration(seconds: 5), () {
-        if (suspendSaving) return;
-        WindowManager.instance.getSize().then((v) async {
-          if (_sp.getBool(SPKeys.saveWindowSize) ?? false) {
-            _sp
-                .setInt(SPKeys.windowHeight, v.height.toInt())
-                .then((_) => _sp.setInt(SPKeys.windowWidth, v.width.toInt()));
-          }
-        });
+      _debounce = Timer(const Duration(seconds: 2), () {
+        _saveCurrentSize();
       });
     }
   }
 
   @override
   void onWindowResized() {
-    if (suspendSaving) return;
+    if (!_canPersistSize) return;
     if (isMacOS || isWindows) {
-      WindowManager.instance.getSize().then((v) async {
-        if (suspendSaving) return;
-        if (_sp.getBool(SPKeys.saveWindowSize) ?? false) {
-          _sp
-              .setInt(SPKeys.windowHeight, v.height.toInt())
-              .then((_) => _sp.setInt(SPKeys.windowWidth, v.width.toInt()));
-        }
-      });
+      _saveCurrentSize();
     }
   }
 
@@ -121,5 +161,9 @@ class WindowSizeToSettingsListener implements WindowListener {
   void onWindowUndocked() {}
 
   @override
-  void onWindowUnmaximize() => _sp.setBool(SPKeys.windowMaximized, false);
+  void onWindowUnmaximize() {
+    if (_canPersistNormal) {
+      _sp.setBool(SPKeys.windowMaximized, false);
+    }
+  }
 }

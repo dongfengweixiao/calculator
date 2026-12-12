@@ -2,10 +2,12 @@ import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_it/flutter_it.dart';
 
+import '../../common/view/global_keys.dart';
 import '../../common/view/ui_constants.dart';
 import '../../extensions/build_context_x.dart';
 import '../app_model.dart';
 import 'create_master_items.dart';
+import 'master_panel.dart';
 import 'mobile_bottom_bar.dart';
 import 'routing_manager.dart';
 
@@ -28,6 +30,12 @@ class MobilePage extends StatelessWidget with WatchItMixin {
         }
       },
       child: Scaffold(
+        key: masterScaffoldKey,
+        drawer: const Drawer(
+          width: 256,
+          elevation: 16,
+          child: MasterPanel(isInDrawer: true),
+        ),
         resizeToAvoidBottomInset: false,
         extendBody: true,
         extendBodyBehindAppBar: true,
@@ -60,7 +68,11 @@ class MasterRail extends StatelessWidget with WatchItMixin {
       (RoutingManager m) => m.selectedPageId,
     );
 
-    final destinations = permanentMasterItems
+    final selectableItems = permanentMasterItems
+        .where((e) => !e.isTitle)
+        .toList();
+
+    final destinations = selectableItems
         .map(
           (e) => NavigationRailDestination(
             icon: e.iconBuilder(false),
@@ -71,7 +83,7 @@ class MasterRail extends StatelessWidget with WatchItMixin {
         )
         .toList();
 
-    final selectedItem = permanentMasterItems.firstWhereOrNull(
+    final selectedItem = selectableItems.firstWhereOrNull(
       (e) => e.pageId == selectedPageId,
     );
 
@@ -85,14 +97,14 @@ class MasterRail extends StatelessWidget with WatchItMixin {
               child: IntrinsicHeight(
                 child: NavigationRail(
                   onDestinationSelected: (index) {
-                    final item = permanentMasterItems.elementAt(index);
+                    final item = selectableItems.elementAt(index);
                     di<RoutingManager>().push(pageId: item.pageId);
                   },
                   extended: true,
                   destinations: destinations,
                   selectedIndex: selectedItem == null
                       ? 0
-                      : permanentMasterItems.toList().indexOf(selectedItem),
+                      : selectableItems.indexOf(selectedItem),
                 ),
               ),
             ),

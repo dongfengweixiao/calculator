@@ -26,12 +26,12 @@ class _CalculatorAppState extends State<CalculatorApp> {
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: appRestartNotifier,
     builder: (context, value, child) {
-      return FutureBuilder(
+      return FutureBuilder<void>(
         future: _allReady,
         builder: (context, snapshot) => snapshot.hasError
             ? SplashScreen(body: Center(child: Text(snapshot.error.toString())))
-            : snapshot.hasData
-            ? const MaterialCalculatorApp()
+            : snapshot.connectionState == ConnectionState.done
+            ? MaterialCalculatorApp(key: value)
             : const SplashScreen(),
       );
     },

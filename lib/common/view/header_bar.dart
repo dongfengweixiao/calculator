@@ -51,7 +51,7 @@ class HeaderBar extends StatelessWidget
 
   @override
   Widget build(BuildContext context) {
-    final useSidebarButton = isMobile ? false : includeSidebarButton;
+    final useSidebarButton = includeSidebarButton;
     final useBackButton = isMobile ? true : includeBackButton;
 
     Widget? leading;
@@ -60,16 +60,19 @@ class HeaderBar extends StatelessWidget
         ? watchPropertyValue((RoutingManager m) => m.canPop)
         : false;
 
+    final scaffoldState = masterScaffoldKey.currentState;
+    final isDrawerOpen = isMacOS
+        ? (scaffoldState?.isEndDrawerOpen ?? false)
+        : (scaffoldState?.isDrawerOpen ?? false);
+
     if (leadingOverride != null) {
       leading = leadingOverride;
     } else if (useBackButton && canPop) {
       leading = const NavBackButton();
-    } else if (useSidebarButton &&
-        !context.showMasterPanel &&
-        masterScaffoldKey.currentState?.isDrawerOpen == false) {
+    } else if (useSidebarButton && !context.showMasterPanel && !isDrawerOpen) {
       leading = const SidebarButton();
     } else {
-      leading = isMobile ? const SizedBox(width: 60) : null;
+      leading = null;
     }
 
     if (isMobile) {
@@ -77,6 +80,7 @@ class HeaderBar extends StatelessWidget
         backgroundColor: backgroundColor,
         titleSpacing: titleSpacing,
         centerTitle: false,
+        leading: leading,
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

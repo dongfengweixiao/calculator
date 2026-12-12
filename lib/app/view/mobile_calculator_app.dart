@@ -36,8 +36,12 @@ class MobileCalculatorApp extends StatelessWidget with WatchItMixin {
       onGenerateRoute: (settings) {
         final masterItems = getAllMasterItems();
         final page =
-            (masterItems.firstWhereOrNull((e) => e.pageId == settings.name) ??
-                    masterItems.elementAt(0))
+            (masterItems.firstWhereOrNull(
+                      (e) => e.pageId == settings.name && !e.isTitle,
+                    ) ??
+                    masterItems.firstWhere(
+                      (e) => e.pageId == PageIDs.standard,
+                    ))
                 .pageBuilder(context);
 
         return PageRouteBuilder(

@@ -63,6 +63,9 @@ class SettingsService {
 
   Future<bool> setValue(String key, dynamic value) async {
     try {
+      if (value == null) {
+        return notify(await _sharedPreferences.remove(key));
+      }
       return notify(await switch (value) {
         (bool _) => _sharedPreferences.setBool(key, value),
         (String _) => _sharedPreferences.setString(key, value),

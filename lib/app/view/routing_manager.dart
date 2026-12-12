@@ -7,12 +7,28 @@ import '../../extensions/target_platform_x.dart';
 import 'mobile_page.dart';
 
 class RoutingManager extends SafeChangeNotifier implements NavigatorObserver {
-  RoutingManager();
+  RoutingManager({
+    String? initialPageId,
+    void Function(String pageId)? onPageChanged,
+  }) : _selectedPageId = _validateInitialPage(initialPageId),
+       _onPageChanged = onPageChanged;
 
-  String? _selectedPageId = PageIDs.standard;
+  static String _validateInitialPage(String? candidate) {
+    if (candidate != null && PageIDs.replacers.contains(candidate)) {
+      return candidate;
+    }
+    return PageIDs.standard;
+  }
+
+  final void Function(String pageId)? _onPageChanged;
+
+  String? _selectedPageId;
   String? get selectedPageId => _selectedPageId;
+
   void _setSelectedPageId(String pageId) {
+    if (_selectedPageId == pageId) return;
     _selectedPageId = pageId;
+    _onPageChanged?.call(pageId);
     notifyListeners();
   }
 
@@ -29,8 +45,21 @@ class RoutingManager extends SafeChangeNotifier implements NavigatorObserver {
     if (selectedPageId == pageId && !replace) {
       return;
     }
+
+    // 切换页面前预先通知外部（如同步 CalculatorModel 模式、离开标准模式时退出置顶），
+    // 消除页面构建首帧闪烁上一个模式的状态
     if (inLibrary) {
-      if (replace || PageIDs.replacers.contains(pageId)) {
+      _onPageChanged?.call(pageId);
+    }
+
+    if (inLibrary) {
+      if (PageIDs.replacers.contains(pageId)) {
+        // 主模式切换清空底层路由栈（避免从 Settings 切到其他模式时旧路由泄漏在栈底）
+        await _masterNavigatorKey.currentState?.pushNamedAndRemoveUntil(
+          pageId,
+          (_) => false,
+        );
+      } else if (replace) {
         await _masterNavigatorKey.currentState?.pushReplacementNamed(pageId);
       } else {
         await _masterNavigatorKey.currentState?.pushNamed(pageId);
@@ -90,9 +119,9 @@ class RoutingManager extends SafeChangeNotifier implements NavigatorObserver {
 
   @override
   void didRemove(Route route, Route? previousRoute) {
-    final pageId = route.settings.name;
+    final pageId = previousRoute?.settings.name;
     printMessageInDebugMode(
-      'didRemove: $pageId, previousPageId: ${previousRoute?.settings.name}',
+      'didRemove: ${route.settings.name}, previousPageId: $pageId',
     );
     if (pageId == null) return;
     _setSelectedPageId(pageId);
@@ -126,7 +155,7 @@ class RoutingManager extends SafeChangeNotifier implements NavigatorObserver {
   }
 
   // Note: Navigator.initState ensures assert(observer.navigator == null);
-  // Afterwards the Navigator itself!!! sets the navigator of its observers...
+  // Afterwards the Navigator itself sets the navigator of its observers.
   @override
   NavigatorState? get navigator => null;
   final GlobalKey<NavigatorState> _masterNavigatorKey =

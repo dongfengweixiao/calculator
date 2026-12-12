@@ -43,9 +43,11 @@ class MasterDetailPage extends StatelessWidget {
                 final masterItems = getAllMasterItems();
                 final page =
                     (masterItems.firstWhereOrNull(
-                              (e) => e.pageId == settings.name,
+                              (e) => e.pageId == settings.name && !e.isTitle,
                             ) ??
-                            masterItems.elementAt(0))
+                            masterItems.firstWhere(
+                              (e) => e.pageId == PageIDs.standard,
+                            ))
                         .pageBuilder(context);
 
                 return PageRouteBuilder(
