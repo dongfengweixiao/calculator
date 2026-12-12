@@ -7,6 +7,7 @@ import 'package:wincalc_engine/wincalc_engine.dart';
 import '../../app_config.dart';
 import '../../common/view/theme.dart';
 import '../../common/view/ui_constants.dart';
+import '../../core/services/input/keyboard_handler.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/l10n.dart';
 import '../../settings/settings_model.dart';
@@ -25,6 +26,7 @@ class DesktopCalculatorApp extends StatelessWidget with WatchItMixin {
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,
+      navigatorObservers: [KeyboardHandler.popupRouteTracker],
       themeMode: ThemeMode.values[themeIndex],
       theme: createLightTheme(color: color),
       darkTheme: createDarkTheme(color: color),

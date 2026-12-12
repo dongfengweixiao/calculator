@@ -1,13 +1,15 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_it/flutter_it.dart';
-import 'package:hotkey_manager/hotkey_manager.dart';
 
-import '../../../../app/view/routing_manager.dart';
-import '../../../../common/page_ids.dart';
-import '../../../../features/calculators/calculator_model.dart';
-import '../../../../features/calculators/radix_types.dart';
-import '../../../../features/calculators/trig_types.dart';
+import '../../../app/view/routing_manager.dart';
+import '../../../common/page_ids.dart';
+import '../../../common/view/global_keys.dart';
+import '../../../extensions/target_platform_x.dart';
+import '../../../features/calculators/calculator_model.dart';
+import '../../../features/calculators/radix_types.dart';
+import '../../../features/calculators/trig_types.dart';
+import '../../../features/calculators/word_size_types.dart';
 import '../calculator_service.dart';
 
 /// 单位换算器键盘输入委托接口
@@ -21,15 +23,104 @@ abstract interface class UnitConverterKeyboardDelegate {
   void onConverterPaste();
 }
 
-/// 计算器键盘快捷键处理器（页面上下文感知，对标微软计算器 KeyboardShortcutManager）
+/// 跟踪根 Navigator 上打开的模态弹层数量（Dialog / Flyout / Dropdown / Menu）
+///
+/// 当存在任意 PopupRoute 时暂停计算器快捷键，对标微软计算器 `HonorShortcuts(false)`。
+class PopupRouteTracker extends NavigatorObserver {
+  int _popupCount = 0;
+
+  bool get hasOpenPopup => _popupCount > 0;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PopupRoute) {
+      _popupCount++;
+    }
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PopupRoute && _popupCount > 0) {
+      _popupCount--;
+    }
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is PopupRoute && _popupCount > 0) {
+      _popupCount--;
+    }
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    if (oldRoute is PopupRoute && _popupCount > 0) {
+      _popupCount--;
+    }
+    if (newRoute is PopupRoute) {
+      _popupCount++;
+    }
+  }
+}
+
+/// 基于 Flutter 原生 HardwareKeyboard 与焦点上下文的计算器键盘快捷键处理器
+///
+/// 相比旧版 hotkey_manager：
+/// - 基于 [KeyEvent.character] 与 [LogicalKeyboardKey]，兼容全球任意键盘布局
+/// - 弹窗/浮层/抽屉打开或文本输入框获得焦点时自动暂停，不再穿透
+/// - 按平台区分 macOS Cmd 与 Windows/Linux Ctrl
+/// - 置顶模式下自动禁用历史/记忆快捷键
 class KeyboardHandler {
-  /// 当前活跃的单位换算器页面委托
-  static UnitConverterKeyboardDelegate? activeConverterDelegate;
+  KeyboardHandler({
+    CalculatorModel Function()? modelProvider,
+    String? Function()? pageIdProvider,
+    void Function(String pageId)? navigateTo,
+    bool Function()? isPopupOpenProvider,
+    bool Function()? isDrawerOpenProvider,
+    bool Function()? isEditableFocusedProvider,
+    bool? useMetaModifier,
+  }) : _modelProvider = modelProvider ?? (() => di<CalculatorModel>()),
+       _pageIdProvider =
+           pageIdProvider ?? (() => di<RoutingManager>().selectedPageId),
+       _navigateTo =
+           navigateTo ?? ((pageId) => di<RoutingManager>().push(pageId: pageId)),
+       _isPopupOpenProvider =
+           isPopupOpenProvider ?? (() => popupRouteTracker.hasOpenPopup),
+       _isDrawerOpenProvider = isDrawerOpenProvider ?? _defaultIsDrawerOpen,
+       _isEditableFocusedProvider =
+           isEditableFocusedProvider ?? _defaultIsEditableFocused,
+       _useMetaModifier = useMetaModifier ?? isMacOS;
 
-  final List<HotKey> _registeredHotKeys = [];
+  /// 全局根 Navigator 弹层跟踪器（需挂载到 MaterialApp.navigatorObservers）
+  static final PopupRouteTracker popupRouteTracker = PopupRouteTracker();
 
-  CalculatorModel get _model => di<CalculatorModel>();
-  String? get _currentPageId => di<RoutingManager>().selectedPageId;
+  /// 活跃的单位换算器委托栈（避免页面过渡时旧页面 dispose 清除新页面委托）
+  static final List<UnitConverterKeyboardDelegate> _converterDelegates = [];
+
+  static UnitConverterKeyboardDelegate? get activeConverterDelegate =>
+      _converterDelegates.isEmpty ? null : _converterDelegates.last;
+
+  static void attachConverter(UnitConverterKeyboardDelegate delegate) {
+    _converterDelegates.remove(delegate);
+    _converterDelegates.add(delegate);
+  }
+
+  static void detachConverter(UnitConverterKeyboardDelegate delegate) {
+    _converterDelegates.remove(delegate);
+  }
+
+  final CalculatorModel Function() _modelProvider;
+  final String? Function() _pageIdProvider;
+  final void Function(String pageId) _navigateTo;
+  final bool Function() _isPopupOpenProvider;
+  final bool Function() _isDrawerOpenProvider;
+  final bool Function() _isEditableFocusedProvider;
+  final bool _useMetaModifier;
+
+  bool _attached = false;
+
+  CalculatorModel get _model => _modelProvider();
+  String? get _currentPageId => _pageIdProvider();
 
   bool get _isOnCalculatorPage {
     final id = _currentPageId;
@@ -43,745 +134,680 @@ class KeyboardHandler {
     return id != null && PageIDs.converters.contains(id);
   }
 
-  /// 生成并注册所有热键绑定
-  Future<void> registerAll() async {
-    await hotKeyManager.unregisterAll();
-    _registeredHotKeys.clear();
+  static bool _defaultIsDrawerOpen() {
+    final state = masterScaffoldKey.currentState;
+    if (state == null) return false;
+    return state.isDrawerOpen || state.isEndDrawerOpen;
+  }
 
-    final bindings = <HotKey, VoidCallback>{};
-    bindings.addAll(_getDigitKeys());
-    bindings.addAll(_getOperatorKeys());
-    bindings.addAll(_getFunctionKeys());
-    bindings.addAll(_getScientificAndProgrammerKeys());
-    bindings.addAll(_getCommonShortcuts());
+  static bool _defaultIsEditableFocused() {
+    final primary = FocusManager.instance.primaryFocus;
+    final ctx = primary?.context;
+    if (ctx == null) return false;
+    if (ctx.widget is EditableText) return true;
+    return ctx.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
 
-    for (final entry in bindings.entries) {
-      await hotKeyManager.register(
-        entry.key,
-        keyDownHandler: (_) => entry.value(),
-      );
-      _registeredHotKeys.add(entry.key);
+  /// 注册 Flutter 键盘事件监听
+  void attach() {
+    if (_attached) return;
+    HardwareKeyboard.instance.addHandler(handleKeyEvent);
+    _attached = true;
+  }
+
+  /// 注销 Flutter 键盘事件监听
+  void detach() {
+    if (!_attached) return;
+    HardwareKeyboard.instance.removeHandler(handleKeyEvent);
+    _attached = false;
+  }
+
+  /// 处理单个键盘事件，返回 true 表示已消费该事件
+  bool handleKeyEvent(
+    KeyEvent event, {
+    bool? controlPressed,
+    bool? metaPressed,
+    bool? shiftPressed,
+    bool? altPressed,
+  }) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return false;
     }
 
-    debugPrint(
-      '[KeyboardHandler] Registered ${_registeredHotKeys.length} hotkeys',
-    );
-  }
-
-  /// 注销所有热键
-  Future<void> unregisterAll() async {
-    for (final hotKey in _registeredHotKeys) {
-      await hotKeyManager.unregister(hotKey);
+    // 弹层、抽屉或文本输入框激活时不拦截快捷键
+    if (_isPopupOpenProvider() ||
+        _isDrawerOpenProvider() ||
+        _isEditableFocusedProvider()) {
+      return false;
     }
-    debugPrint(
-      '[KeyboardHandler] Unregistered ${_registeredHotKeys.length} hotkeys',
-    );
-    _registeredHotKeys.clear();
+
+    final hw = HardwareKeyboard.instance;
+    final isCtrl = controlPressed ?? hw.isControlPressed;
+    final isMeta = metaPressed ?? hw.isMetaPressed;
+    final isShift = shiftPressed ?? hw.isShiftPressed;
+    final isAlt = altPressed ?? hw.isAltPressed;
+    final isPrimaryMod = _useMetaModifier ? isMeta : isCtrl;
+
+    final key = event.logicalKey;
+
+    // 1. Alt 组合键（置顶与模式切换）
+    if (isAlt && !isCtrl && !isMeta && !isShift) {
+      return _handleAltShortcut(key);
+    }
+
+    // 2. Ctrl / Cmd 组合键（复制/粘贴/历史/记忆/日期模式/双曲三角函数）
+    if (isPrimaryMod && !isAlt) {
+      return _handlePrimaryModifierShortcut(key, isShift: isShift);
+    }
+
+    // 3. 含其它系统修饰键时不处理
+    if (isCtrl || isMeta || isAlt) {
+      return false;
+    }
+
+    // 4. 特殊功能键与小键盘键（与键盘布局无关）
+    if (_handleLogicalSpecialKey(key, isShift: isShift)) {
+      return true;
+    }
+
+    // 5. 字符键（基于 KeyEvent.character 兼容所有非美式键盘布局）
+    final ch = event.character;
+    if (ch != null && ch.isNotEmpty) {
+      return _handleCharacter(ch, isShift: isShift);
+    }
+
+    return false;
   }
 
-  void _calcOnly(VoidCallback action) {
-    if (_isOnCalculatorPage) action();
+  bool _handleAltShortcut(LogicalKeyboardKey key) {
+    if (key == LogicalKeyboardKey.arrowUp) {
+      if (_currentPageId == PageIDs.standard) {
+        _model.setAlwaysOnTop(true);
+        return true;
+      }
+      return false;
+    }
+    if (key == LogicalKeyboardKey.arrowDown) {
+      if (_model.isAlwaysOnTop) {
+        _model.setAlwaysOnTop(false);
+        return true;
+      }
+      return false;
+    }
+    if (key == LogicalKeyboardKey.digit1) {
+      _navigateTo(PageIDs.standard);
+      return true;
+    }
+    if (key == LogicalKeyboardKey.digit2) {
+      _navigateTo(PageIDs.scientific);
+      return true;
+    }
+    if (key == LogicalKeyboardKey.digit3) {
+      _navigateTo(PageIDs.programmer);
+      return true;
+    }
+    if (key == LogicalKeyboardKey.digit4) {
+      _navigateTo(PageIDs.dateCalculation);
+      return true;
+    }
+    return false;
   }
 
-  // ============================================================
-  // 数字键 (0-9 + Numpad)
-  // ============================================================
+  bool _handlePrimaryModifierShortcut(
+    LogicalKeyboardKey key, {
+    required bool isShift,
+  }) {
+    // Ctrl+C / Cmd+C 复制
+    if (!isShift && key == LogicalKeyboardKey.keyC) {
+      if (_isOnConverterPage) {
+        activeConverterDelegate?.onConverterCopy();
+        return true;
+      }
+      if (_isOnCalculatorPage) {
+        _model.copyToClipboard();
+        return true;
+      }
+      return false;
+    }
 
-  Map<HotKey, VoidCallback> _getDigitKeys() {
-    final bindings = <HotKey, VoidCallback>{};
+    // Ctrl+V / Cmd+V 粘贴
+    if (!isShift && key == LogicalKeyboardKey.keyV) {
+      if (_isOnConverterPage) {
+        activeConverterDelegate?.onConverterPaste();
+        return true;
+      }
+      if (_isOnCalculatorPage) {
+        _model.pasteFromClipboard();
+        return true;
+      }
+      return false;
+    }
 
-    for (int i = 0; i <= 9; i++) {
-      final digit = i;
-      void handleDigit() {
-        if (_isOnConverterPage) {
-          activeConverterDelegate?.onConverterDigit(digit);
-        } else if (_isOnCalculatorPage) {
-          if (_model.currentMode == CalculatorMode.programmer) {
-            if (_model.selectedRadix == RadixType.bin && digit > 1) return;
-            if (_model.selectedRadix == RadixType.oct && digit > 7) return;
-          }
-          _model.inputDigit(digit);
+    // Ctrl+E 切换到日期计算
+    if (!isShift && key == LogicalKeyboardKey.keyE) {
+      _navigateTo(PageIDs.dateCalculation);
+      return true;
+    }
+
+    if (!_isOnCalculatorPage) return false;
+
+    final mode = _model.currentMode;
+
+    // 历史快捷键（仅标准/科学且非置顶模式）
+    if (mode != CalculatorMode.programmer && !_model.isAlwaysOnTop) {
+      if (!isShift && key == LogicalKeyboardKey.keyH) {
+        _model.onToggleHistoryPanel?.call();
+        return true;
+      }
+      if (isShift && key == LogicalKeyboardKey.keyD) {
+        _model.clearHistory();
+        return true;
+      }
+    }
+
+    // 记忆快捷键（置顶模式下禁用，程序员模式仅允许 Ctrl+M）
+    if (!_model.isAlwaysOnTop && !isShift) {
+      if (key == LogicalKeyboardKey.keyM) {
+        if (!_model.hasError) _model.memoryStore();
+        return true;
+      }
+      if (mode != CalculatorMode.programmer) {
+        if (key == LogicalKeyboardKey.keyP) {
+          if (!_model.hasError) _model.memoryAdd();
+          return true;
+        }
+        if (key == LogicalKeyboardKey.keyQ) {
+          if (!_model.hasError) _model.memorySubtract();
+          return true;
+        }
+        if (key == LogicalKeyboardKey.keyR) {
+          if (!_model.hasError && _model.hasMemory) _model.memoryRecall();
+          return true;
+        }
+        if (key == LogicalKeyboardKey.keyL) {
+          if (!_model.hasError && _model.hasMemory) _model.memoryClear();
+          return true;
         }
       }
-
-      bindings[HotKey(
-        key: _getDigitKey(digit),
-        identifier: 'digit_$digit',
-        scope: HotKeyScope.inapp,
-      )] = handleDigit;
-      bindings[HotKey(
-        key: _getNumpadKey(digit),
-        identifier: 'numpad_$digit',
-        scope: HotKeyScope.inapp,
-      )] = handleDigit;
     }
 
-    return bindings;
+    // 科学模式 Ctrl 组合快捷键（双曲三角函数 / 2nd 快捷函数）
+    if (mode == CalculatorMode.scientific && !_model.hasError) {
+      if (key == LogicalKeyboardKey.keyS) {
+        _model.sendTrigFunction(
+          isShift ? TrigFunction.invSinh : TrigFunction.sinh,
+        );
+        return true;
+      }
+      if (key == LogicalKeyboardKey.keyO) {
+        _model.sendTrigFunction(
+          isShift ? TrigFunction.invCosh : TrigFunction.cosh,
+        );
+        return true;
+      }
+      if (key == LogicalKeyboardKey.keyT) {
+        _model.sendTrigFunction(
+          isShift ? TrigFunction.invTanh : TrigFunction.tanh,
+        );
+        return true;
+      }
+      if (!isShift && key == LogicalKeyboardKey.keyY) {
+        _model.yRoot();
+        return true;
+      }
+      if (!isShift && key == LogicalKeyboardKey.keyG) {
+        _model.pow10();
+        return true;
+      }
+      if (!isShift && key == LogicalKeyboardKey.keyN) {
+        _model.powE();
+        return true;
+      }
+      if (!isShift && key == LogicalKeyboardKey.keyD) {
+        _model.degreesFromDms();
+        return true;
+      }
+    }
+
+    return false;
   }
 
-  // ============================================================
-  // 运算符键 (+, -, *, /, Enter, =, %, (, ))
-  // ============================================================
+  bool _handleLogicalSpecialKey(
+    LogicalKeyboardKey key, {
+    required bool isShift,
+  }) {
+    if (!_isOnCalculatorPage && !_isOnConverterPage) return false;
 
-  Map<HotKey, VoidCallback> _getOperatorKeys() {
-    final bindings = <HotKey, VoidCallback>{};
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.numpadAdd,
-      identifier: 'numpad_add',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(_model.add);
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.equal,
-      modifiers: [HotKeyModifier.shift],
-      identifier: 'shift_equal_add',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(_model.add);
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.minus,
-      identifier: 'minus',
-      scope: HotKeyScope.inapp,
-    )] = () {
-      if (_isOnConverterPage) {
-        activeConverterDelegate?.onConverterNegate();
-      } else {
-        _calcOnly(_model.subtract);
-      }
-    };
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.numpadSubtract,
-      identifier: 'numpad_subtract',
-      scope: HotKeyScope.inapp,
-    )] = () {
-      if (_isOnConverterPage) {
-        activeConverterDelegate?.onConverterNegate();
-      } else {
-        _calcOnly(_model.subtract);
-      }
-    };
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.numpadMultiply,
-      identifier: 'numpad_multiply',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(_model.multiply);
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.digit8,
-      modifiers: [HotKeyModifier.shift],
-      identifier: 'shift_multiply',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(_model.multiply);
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.slash,
-      identifier: 'slash',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(_model.divide);
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.numpadDivide,
-      identifier: 'numpad_divide',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(_model.divide);
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.enter,
-      identifier: 'enter',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(_model.equals);
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.numpadEnter,
-      identifier: 'numpad_enter',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(_model.equals);
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.equal,
-      identifier: 'equal',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(_model.equals);
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.digit5,
-      modifiers: [HotKeyModifier.shift],
-      identifier: 'shift_percent',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode == CalculatorMode.standard) {
-        _model.percent();
-      } else {
-        _model.mod();
-      }
-    });
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.digit9,
-      modifiers: [HotKeyModifier.shift],
-      identifier: 'open_paren',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode != CalculatorMode.standard) {
-        _model.openParen();
-      }
-    });
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.digit0,
-      modifiers: [HotKeyModifier.shift],
-      identifier: 'close_paren',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode != CalculatorMode.standard) {
-        _model.closeParen();
-      }
-    });
-
-    return bindings;
-  }
-
-  // ============================================================
-  // 功能键 (Escape, Delete, Backspace, ., F9)
-  // ============================================================
-
-  Map<HotKey, VoidCallback> _getFunctionKeys() {
-    final bindings = <HotKey, VoidCallback>{};
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.escape,
-      identifier: 'escape_clear',
-      scope: HotKeyScope.inapp,
-    )] = () {
+    // 通用功能键
+    if (key == LogicalKeyboardKey.escape) {
       if (_isOnConverterPage) {
         activeConverterDelegate?.onConverterClear();
       } else {
-        _calcOnly(_model.clear);
+        _model.clear();
       }
-    };
+      return true;
+    }
 
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.delete,
-      identifier: 'delete_clear_entry',
-      scope: HotKeyScope.inapp,
-    )] = () {
+    if (key == LogicalKeyboardKey.delete) {
       if (_isOnConverterPage) {
         activeConverterDelegate?.onConverterClear();
       } else {
-        _calcOnly(_model.clearEntry);
+        _model.clearEntry();
       }
-    };
+      return true;
+    }
 
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.backspace,
-      identifier: 'backspace',
-      scope: HotKeyScope.inapp,
-    )] = () {
+    if (key == LogicalKeyboardKey.backspace) {
       if (_isOnConverterPage) {
         activeConverterDelegate?.onConverterBackspace();
       } else {
-        _calcOnly(_model.backspace);
+        _model.backspace();
       }
-    };
-
-    void handleDecimal() {
-      if (_isOnConverterPage) {
-        activeConverterDelegate?.onConverterDecimal();
-      } else if (_isOnCalculatorPage &&
-          _model.currentMode != CalculatorMode.programmer) {
-        _model.inputDecimal();
-      }
+      return true;
     }
 
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.period,
-      identifier: 'period',
-      scope: HotKeyScope.inapp,
-    )] = handleDecimal;
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.numpadDecimal,
-      identifier: 'numpad_decimal',
-      scope: HotKeyScope.inapp,
-    )] = handleDecimal;
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.f9,
-      identifier: 'f9_negate',
-      scope: HotKeyScope.inapp,
-    )] = () {
+    if (key == LogicalKeyboardKey.f9) {
       if (_isOnConverterPage) {
         activeConverterDelegate?.onConverterNegate();
-      } else {
-        _calcOnly(_model.inputNegate);
+      } else if (!_model.hasError) {
+        _model.inputNegate();
       }
-    };
-
-    return bindings;
-  }
-
-  // ============================================================
-  // 科学 & 程序员专用快捷键
-  // ============================================================
-
-  Map<HotKey, VoidCallback> _getScientificAndProgrammerKeys() {
-    final bindings = <HotKey, VoidCallback>{};
-
-    // 十六进制 A-F (仅程序员 HEX 模式)
-    final hexKeys = {
-      'A': PhysicalKeyboardKey.keyA,
-      'B': PhysicalKeyboardKey.keyB,
-      'C': PhysicalKeyboardKey.keyC,
-      'D': PhysicalKeyboardKey.keyD,
-      'E': PhysicalKeyboardKey.keyE,
-      'F': PhysicalKeyboardKey.keyF,
-    };
-    for (final entry in hexKeys.entries) {
-      bindings[HotKey(
-        key: entry.value,
-        identifier: 'hex_${entry.key.toLowerCase()}',
-        scope: HotKeyScope.inapp,
-      )] = () => _calcOnly(() {
-        if (_model.currentMode == CalculatorMode.programmer &&
-            _model.selectedRadix == RadixType.hex) {
-          _model.inputHex(entry.key);
-        } else if (entry.key == 'E' &&
-            _model.currentMode == CalculatorMode.scientific) {
-          _model.exp();
-        }
-      });
+      return true;
     }
 
-    // 程序员进制切换 F5/F6/F7/F8
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.f5,
-      identifier: 'f5_hex',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode == CalculatorMode.programmer) {
+    if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter) {
+      if (_isOnCalculatorPage) {
+        _model.equals();
+        return true;
+      }
+      return false;
+    }
+
+    // 小键盘运算与数字键（某些平台上 event.character 可能为空或不同）
+    final numpadDigit = _numpadDigit(key);
+    if (numpadDigit != null) {
+      _dispatchDigit(numpadDigit);
+      return true;
+    }
+
+    if (key == LogicalKeyboardKey.numpadDecimal) {
+      _dispatchDecimal();
+      return true;
+    }
+
+    if (key == LogicalKeyboardKey.numpadAdd) {
+      if (_isOnCalculatorPage && !_model.hasError) {
+        _model.add();
+        return true;
+      }
+      return false;
+    }
+
+    if (key == LogicalKeyboardKey.numpadSubtract) {
+      if (_isOnConverterPage) {
+        activeConverterDelegate?.onConverterNegate();
+        return true;
+      }
+      if (_isOnCalculatorPage && !_model.hasError) {
+        _model.subtract();
+        return true;
+      }
+      return false;
+    }
+
+    if (key == LogicalKeyboardKey.numpadMultiply) {
+      if (_isOnCalculatorPage && !_model.hasError) {
+        _model.multiply();
+        return true;
+      }
+      return false;
+    }
+
+    if (key == LogicalKeyboardKey.numpadDivide) {
+      if (_isOnCalculatorPage && !_model.hasError) {
+        _model.divide();
+        return true;
+      }
+      return false;
+    }
+
+    if (!_isOnCalculatorPage) return false;
+
+    final mode = _model.currentMode;
+
+    // 程序员模式 F 键：字长（F2/F3/F4/F12）与进制（F5/F6/F7/F8）
+    if (mode == CalculatorMode.programmer) {
+      if (key == LogicalKeyboardKey.f5) {
         _model.setRadix(RadixType.hex);
+        return true;
       }
-    });
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.f6,
-      identifier: 'f6_dec',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode == CalculatorMode.programmer) {
+      if (key == LogicalKeyboardKey.f6) {
         _model.setRadix(RadixType.dec);
+        return true;
       }
-    });
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.f7,
-      identifier: 'f7_oct',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode == CalculatorMode.programmer) {
+      if (key == LogicalKeyboardKey.f7) {
         _model.setRadix(RadixType.oct);
+        return true;
       }
-    });
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.f8,
-      identifier: 'f8_bin',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode == CalculatorMode.programmer) {
+      if (key == LogicalKeyboardKey.f8) {
         _model.setRadix(RadixType.bin);
+        return true;
       }
-    });
+      if (!_model.hasError) {
+        if (key == LogicalKeyboardKey.f2) {
+          _model.setWordSize(WordSize.qword);
+          return true;
+        }
+        if (key == LogicalKeyboardKey.f3) {
+          _model.setWordSize(WordSize.dword);
+          return true;
+        }
+        if (key == LogicalKeyboardKey.f4) {
+          _model.setWordSize(WordSize.word);
+          return true;
+        }
+        if (key == LogicalKeyboardKey.f12) {
+          _model.setWordSize(WordSize.byte);
+          return true;
+        }
+      }
+    }
 
-    // 科学模式快捷键
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.keyQ,
-      identifier: 'key_q_square',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode != CalculatorMode.programmer) {
+    // 科学模式 F3/F4/F5 切换角度单位（对标微软计算器 GRAD/DEG/RAD）
+    if (mode == CalculatorMode.scientific && !_model.hasError) {
+      if (key == LogicalKeyboardKey.f3) {
+        _model.grads();
+        return true;
+      }
+      if (key == LogicalKeyboardKey.f4) {
+        _model.degrees();
+        return true;
+      }
+      if (key == LogicalKeyboardKey.f5) {
+        _model.radian();
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  bool _handleCharacter(String ch, {required bool isShift}) {
+    if (!_isOnCalculatorPage && !_isOnConverterPage) return false;
+
+    // 数字 0-9
+    final code = ch.codeUnitAt(0);
+    if (ch.length == 1 && code >= 48 && code <= 57) {
+      _dispatchDigit(code - 48);
+      return true;
+    }
+
+    // 小数点
+    if (ch == '.') {
+      if (_isOnCalculatorPage &&
+          _model.currentMode == CalculatorMode.programmer) {
+        if (!_model.hasError) _model.nand();
+        return true;
+      }
+      _dispatchDecimal();
+      return true;
+    }
+
+    // 负号：换算器中作取反，计算器中作减法
+    if (ch == '-') {
+      if (_isOnConverterPage) {
+        activeConverterDelegate?.onConverterNegate();
+        return true;
+      }
+      if (!_model.hasError) _model.subtract();
+      return true;
+    }
+
+    if (!_isOnCalculatorPage) return false;
+
+    final mode = _model.currentMode;
+
+    // 程序员 HEX 模式 A-F（含错误态下恢复输入）
+    final upper = ch.toUpperCase();
+    if (mode == CalculatorMode.programmer &&
+        _model.selectedRadix == RadixType.hex &&
+        ch.length == 1 &&
+        upper.codeUnitAt(0) >= 65 &&
+        upper.codeUnitAt(0) <= 70) {
+      _model.inputHex(upper);
+      return true;
+    }
+
+    if (ch == '=') {
+      _model.equals();
+      return true;
+    }
+
+    // 其余运算符与函数在错误态下禁止触发
+    if (_model.hasError) return false;
+
+    switch (ch) {
+      case '+':
+        _model.add();
+        return true;
+      case '*':
+        _model.multiply();
+        return true;
+      case '/':
+        _model.divide();
+        return true;
+      case '%':
+        if (mode == CalculatorMode.standard) {
+          _model.percent();
+        } else {
+          _model.mod();
+        }
+        return true;
+      case '(':
+        if (mode != CalculatorMode.standard) {
+          _model.openParen();
+          return true;
+        }
+        return false;
+      case ')':
+        if (mode != CalculatorMode.standard) {
+          _model.closeParen();
+          return true;
+        }
+        return false;
+      case '@':
+        if (mode != CalculatorMode.programmer) {
+          _model.squareRoot();
+          return true;
+        }
+        return false;
+      case '!':
+        if (mode == CalculatorMode.scientific) {
+          _model.factorial();
+          return true;
+        }
+        return false;
+      case '^':
+        if (mode == CalculatorMode.scientific) {
+          _model.power();
+          return true;
+        } else if (mode == CalculatorMode.programmer) {
+          _model.xor();
+          return true;
+        }
+        return false;
+      case '&':
+        if (mode == CalculatorMode.programmer) {
+          _model.and();
+          return true;
+        }
+        return false;
+      case '|':
+        if (mode == CalculatorMode.programmer) {
+          _model.or();
+          return true;
+        } else if (mode == CalculatorMode.scientific) {
+          _model.abs();
+          return true;
+        }
+        return false;
+      case '~':
+        if (mode == CalculatorMode.programmer) {
+          _model.not();
+          return true;
+        }
+        return false;
+      case '\\':
+        if (mode == CalculatorMode.programmer) {
+          _model.nor();
+          return true;
+        }
+        return false;
+      case '<':
+        if (mode == CalculatorMode.programmer) {
+          _model.shiftLeft();
+          return true;
+        }
+        return false;
+      case '>':
+        if (mode == CalculatorMode.programmer) {
+          _model.shiftRight();
+          return true;
+        }
+        return false;
+      case '[':
+        if (mode == CalculatorMode.scientific) {
+          _model.floor();
+          return true;
+        }
+        return false;
+      case ']':
+        if (mode == CalculatorMode.scientific) {
+          _model.ceil();
+          return true;
+        }
+        return false;
+      case '#':
+        if (mode == CalculatorMode.scientific) {
+          _model.cube();
+          return true;
+        }
+        return false;
+    }
+
+    // 字母快捷键（标准 / 科学）
+    final lower = ch.toLowerCase();
+    if (mode != CalculatorMode.programmer) {
+      if (lower == 'q') {
         _model.square();
+        return true;
       }
-    });
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.keyP,
-      identifier: 'key_p_pi',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode == CalculatorMode.scientific) {
-        _model.pi();
+      if (lower == 'r') {
+        if (mode == CalculatorMode.scientific && isShift) {
+          _model.rand();
+        } else {
+          _model.reciprocal();
+        }
+        return true;
       }
-    });
+    }
 
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.keyL,
-      identifier: 'key_l_log',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode == CalculatorMode.scientific) {
-        _model.log();
+    if (mode == CalculatorMode.scientific) {
+      switch (lower) {
+        case 'e':
+          if (isShift) {
+            _model.euler();
+          } else {
+            _model.exp();
+          }
+          return true;
+        case 'p':
+          _model.pi();
+          return true;
+        case 'l':
+          if (isShift) {
+            _model.logBaseY();
+          } else {
+            _model.log();
+          }
+          return true;
+        case 'n':
+          _model.ln();
+          return true;
+        case 'v':
+          _model.ftoE();
+          return true;
+        case 'y':
+          _model.power();
+          return true;
+        case 'g':
+          _model.pow2();
+          return true;
+        case 'b':
+          _model.cubeRoot();
+          return true;
+        case 'm':
+          _model.dms();
+          return true;
+        case 's':
+          _model.sendTrigFunction(
+            isShift ? TrigFunction.invSin : TrigFunction.sin,
+          );
+          return true;
+        case 'o':
+          _model.sendTrigFunction(
+            isShift ? TrigFunction.invCos : TrigFunction.cos,
+          );
+          return true;
+        case 't':
+          _model.sendTrigFunction(
+            isShift ? TrigFunction.invTan : TrigFunction.tan,
+          );
+          return true;
       }
-    });
+    }
 
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.keyN,
-      identifier: 'key_n_ln',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode == CalculatorMode.scientific) {
-        _model.ln();
-      }
-    });
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.keyV,
-      identifier: 'key_v_fe',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode == CalculatorMode.scientific) {
-        _model.ftoE();
-      }
-    });
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.digit1,
-      modifiers: [HotKeyModifier.shift],
-      identifier: 'shift_1_factorial',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode == CalculatorMode.scientific) {
-        _model.factorial();
-      }
-    });
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.digit6,
-      modifiers: [HotKeyModifier.shift],
-      identifier: 'shift_6_power_or_xor',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode == CalculatorMode.scientific) {
-        _model.power();
-      } else if (_model.currentMode == CalculatorMode.programmer) {
-        _model.xor();
-      }
-    });
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.digit7,
-      modifiers: [HotKeyModifier.shift],
-      identifier: 'shift_7_and',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode == CalculatorMode.programmer) {
-        _model.and();
-      }
-    });
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.backslash,
-      modifiers: [HotKeyModifier.shift],
-      identifier: 'shift_backslash_or_abs',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode == CalculatorMode.programmer) {
-        _model.or();
-      } else if (_model.currentMode == CalculatorMode.scientific) {
-        _model.abs();
-      }
-    });
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.backquote,
-      modifiers: [HotKeyModifier.shift],
-      identifier: 'tilde_not',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode == CalculatorMode.programmer) {
-        _model.not();
-      }
-    });
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.comma,
-      modifiers: [HotKeyModifier.shift],
-      identifier: 'lt_lsh',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode == CalculatorMode.programmer) {
-        _model.shiftLeft();
-      }
-    });
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.period,
-      modifiers: [HotKeyModifier.shift],
-      identifier: 'gt_rsh',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode == CalculatorMode.programmer) {
-        _model.shiftRight();
-      }
-    });
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.keyS,
-      identifier: 'key_s_sin',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode == CalculatorMode.scientific) {
-        _model.sendTrigFunction(TrigFunction.sin);
-      }
-    });
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.keyO,
-      identifier: 'key_o_cos',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode == CalculatorMode.scientific) {
-        _model.sendTrigFunction(TrigFunction.cos);
-      }
-    });
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.keyT,
-      identifier: 'key_t_tan',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode == CalculatorMode.scientific) {
-        _model.sendTrigFunction(TrigFunction.tan);
-      }
-    });
-
-    return bindings;
+    return false;
   }
 
-  // ============================================================
-  // 常用快捷键 (函数、剪贴板、历史、置顶、内存操作、模式切换)
-  // ============================================================
-
-  Map<HotKey, VoidCallback> _getCommonShortcuts() {
-    final bindings = <HotKey, VoidCallback>{};
-
-    // 倒数 (1/x) & 平方根
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.keyR,
-      identifier: 'key_r_reciprocal',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode != CalculatorMode.programmer) {
-        _model.reciprocal();
+  void _dispatchDigit(int digit) {
+    if (_isOnConverterPage) {
+      activeConverterDelegate?.onConverterDigit(digit);
+      return;
+    }
+    if (_isOnCalculatorPage) {
+      if (_model.currentMode == CalculatorMode.programmer) {
+        if (_model.selectedRadix == RadixType.bin && digit > 1) return;
+        if (_model.selectedRadix == RadixType.oct && digit > 7) return;
       }
-    });
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.digit2,
-      modifiers: [HotKeyModifier.shift],
-      identifier: 'shift_2_square_root',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode != CalculatorMode.programmer) {
-        _model.squareRoot();
-      }
-    });
-
-    // 复制 / 粘贴
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.keyC,
-      modifiers: [HotKeyModifier.control],
-      identifier: 'ctrl_c_copy',
-      scope: HotKeyScope.inapp,
-    )] = () {
-      if (_isOnConverterPage) {
-        activeConverterDelegate?.onConverterCopy();
-      } else if (_isOnCalculatorPage) {
-        _model.copyToClipboard();
-      }
-    };
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.keyV,
-      modifiers: [HotKeyModifier.control],
-      identifier: 'ctrl_v_paste',
-      scope: HotKeyScope.inapp,
-    )] = () {
-      if (_isOnConverterPage) {
-        activeConverterDelegate?.onConverterPaste();
-      } else if (_isOnCalculatorPage) {
-        _model.pasteFromClipboard();
-      }
-    };
-
-    // 历史记录面板切换 & 清空
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.keyH,
-      modifiers: [HotKeyModifier.control],
-      identifier: 'ctrl_h_history',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      _model.onToggleHistoryPanel?.call();
-    });
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.keyD,
-      modifiers: [HotKeyModifier.control, HotKeyModifier.shift],
-      identifier: 'ctrl_shift_d_clear_history',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(_model.clearHistory);
-
-    // 置顶快捷键 (Alt+Up 进入, Alt+Down 退出)
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.arrowUp,
-      modifiers: [HotKeyModifier.alt],
-      identifier: 'alt_up_keep_on_top',
-      scope: HotKeyScope.inapp,
-    )] = () {
-      if (_currentPageId == PageIDs.standard) {
-        _model.setAlwaysOnTop(true);
-      }
-    };
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.arrowDown,
-      modifiers: [HotKeyModifier.alt],
-      identifier: 'alt_down_exit_top',
-      scope: HotKeyScope.inapp,
-    )] = () {
-      if (_model.isAlwaysOnTop) {
-        _model.setAlwaysOnTop(false);
-      }
-    };
-
-    // 内存操作
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.keyM,
-      modifiers: [HotKeyModifier.control],
-      identifier: 'ctrl_m_memory_store',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(_model.memoryStore);
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.keyP,
-      modifiers: [HotKeyModifier.control],
-      identifier: 'ctrl_p_memory_add',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode != CalculatorMode.programmer) {
-        _model.memoryAdd();
-      }
-    });
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.keyQ,
-      modifiers: [HotKeyModifier.control],
-      identifier: 'ctrl_q_memory_subtract',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode != CalculatorMode.programmer) {
-        _model.memorySubtract();
-      }
-    });
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.keyR,
-      modifiers: [HotKeyModifier.control],
-      identifier: 'ctrl_r_memory_recall',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode != CalculatorMode.programmer) {
-        _model.memoryRecall();
-      }
-    });
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.keyL,
-      modifiers: [HotKeyModifier.control],
-      identifier: 'ctrl_l_memory_clear',
-      scope: HotKeyScope.inapp,
-    )] = () => _calcOnly(() {
-      if (_model.currentMode != CalculatorMode.programmer) {
-        _model.memoryClear();
-      }
-    });
-
-    // 模式切换 (Alt+1/2/3/4 & Ctrl+E)
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.digit1,
-      modifiers: [HotKeyModifier.alt],
-      identifier: 'alt_1_standard_mode',
-      scope: HotKeyScope.inapp,
-    )] = () => _navigateTo(PageIDs.standard);
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.digit2,
-      modifiers: [HotKeyModifier.alt],
-      identifier: 'alt_2_scientific_mode',
-      scope: HotKeyScope.inapp,
-    )] = () => _navigateTo(PageIDs.scientific);
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.digit3,
-      modifiers: [HotKeyModifier.alt],
-      identifier: 'alt_3_programmer_mode',
-      scope: HotKeyScope.inapp,
-    )] = () => _navigateTo(PageIDs.programmer);
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.digit4,
-      modifiers: [HotKeyModifier.alt],
-      identifier: 'alt_4_date_mode',
-      scope: HotKeyScope.inapp,
-    )] = () => _navigateTo(PageIDs.dateCalculation);
-
-    bindings[HotKey(
-      key: PhysicalKeyboardKey.keyE,
-      modifiers: [HotKeyModifier.control],
-      identifier: 'ctrl_e_date_mode',
-      scope: HotKeyScope.inapp,
-    )] = () => _navigateTo(PageIDs.dateCalculation);
-
-    return bindings;
+      _model.inputDigit(digit);
+    }
   }
 
-  // ============================================================
-  // 辅助方法
-  // ============================================================
-
-  void _navigateTo(String pageId) {
-    di<RoutingManager>().push(pageId: pageId);
+  void _dispatchDecimal() {
+    if (_isOnConverterPage) {
+      activeConverterDelegate?.onConverterDecimal();
+      return;
+    }
+    if (_isOnCalculatorPage &&
+        _model.currentMode != CalculatorMode.programmer &&
+        !_model.hasError) {
+      _model.inputDecimal();
+    }
   }
 
-  PhysicalKeyboardKey _getDigitKey(int digit) {
-    return switch (digit) {
-      0 => PhysicalKeyboardKey.digit0,
-      1 => PhysicalKeyboardKey.digit1,
-      2 => PhysicalKeyboardKey.digit2,
-      3 => PhysicalKeyboardKey.digit3,
-      4 => PhysicalKeyboardKey.digit4,
-      5 => PhysicalKeyboardKey.digit5,
-      6 => PhysicalKeyboardKey.digit6,
-      7 => PhysicalKeyboardKey.digit7,
-      8 => PhysicalKeyboardKey.digit8,
-      9 => PhysicalKeyboardKey.digit9,
-      _ => PhysicalKeyboardKey.digit0,
-    };
-  }
-
-  PhysicalKeyboardKey _getNumpadKey(int digit) {
-    return switch (digit) {
-      0 => PhysicalKeyboardKey.numpad0,
-      1 => PhysicalKeyboardKey.numpad1,
-      2 => PhysicalKeyboardKey.numpad2,
-      3 => PhysicalKeyboardKey.numpad3,
-      4 => PhysicalKeyboardKey.numpad4,
-      5 => PhysicalKeyboardKey.numpad5,
-      6 => PhysicalKeyboardKey.numpad6,
-      7 => PhysicalKeyboardKey.numpad7,
-      8 => PhysicalKeyboardKey.numpad8,
-      9 => PhysicalKeyboardKey.numpad9,
-      _ => PhysicalKeyboardKey.numpad0,
-    };
+  static int? _numpadDigit(LogicalKeyboardKey key) {
+    if (key == LogicalKeyboardKey.numpad0) return 0;
+    if (key == LogicalKeyboardKey.numpad1) return 1;
+    if (key == LogicalKeyboardKey.numpad2) return 2;
+    if (key == LogicalKeyboardKey.numpad3) return 3;
+    if (key == LogicalKeyboardKey.numpad4) return 4;
+    if (key == LogicalKeyboardKey.numpad5) return 5;
+    if (key == LogicalKeyboardKey.numpad6) return 6;
+    if (key == LogicalKeyboardKey.numpad7) return 7;
+    if (key == LogicalKeyboardKey.numpad8) return 8;
+    if (key == LogicalKeyboardKey.numpad9) return 9;
+    return null;
   }
 }

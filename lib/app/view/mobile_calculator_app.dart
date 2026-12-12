@@ -9,6 +9,7 @@ import '../../app_config.dart';
 import '../../common/page_ids.dart';
 import '../../common/view/theme.dart';
 import '../../common/view/ui_constants.dart';
+import '../../core/services/input/keyboard_handler.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/l10n.dart';
 import '../../settings/settings_model.dart';
@@ -30,7 +31,7 @@ class MobileCalculatorApp extends StatelessWidget with WatchItMixin {
 
     return MaterialApp(
       navigatorKey: routingManager.masterNavigatorKey,
-      navigatorObservers: [routingManager],
+      navigatorObservers: [routingManager, KeyboardHandler.popupRouteTracker],
       initialRoute: routingManager.selectedPageId ?? PageIDs.standard,
       onGenerateRoute: (settings) {
         final masterItems = getAllMasterItems();

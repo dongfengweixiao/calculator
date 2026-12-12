@@ -6,7 +6,6 @@ import 'package:flutter_it/flutter_it.dart';
 import '../../common/page_ids.dart';
 import '../../core/services/input/keyboard_handler.dart';
 import '../app_model.dart';
-import 'back_gesture.dart';
 import 'routing_manager.dart';
 
 class MouseAndKeyboardCommandWrapper extends StatefulWidget {
@@ -21,23 +20,18 @@ class MouseAndKeyboardCommandWrapper extends StatefulWidget {
 
 class _MouseAndKeyboardCommandWrapperState
     extends State<MouseAndKeyboardCommandWrapper> {
-  KeyboardHandler? _keyboardHandler;
+  late final KeyboardHandler _keyboardHandler;
 
   @override
   void initState() {
     super.initState();
-    // 在第一帧渲染后初始化热键
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-
-      _keyboardHandler = KeyboardHandler();
-      await _keyboardHandler!.registerAll();
-    });
+    _keyboardHandler = KeyboardHandler();
+    _keyboardHandler.attach();
   }
 
   @override
   void dispose() {
-    _keyboardHandler?.unregisterAll();
+    _keyboardHandler.detach();
     super.dispose();
   }
 
@@ -82,7 +76,7 @@ class _MouseAndKeyboardCommandWrapperState
                         di<RoutingManager>().pop(),
               ),
         },
-        child: BackGesture(child: widget.child),
+        child: widget.child,
       ),
     ),
   );

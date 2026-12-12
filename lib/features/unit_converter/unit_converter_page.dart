@@ -68,7 +68,7 @@ class _UnitConverterPageState extends State<UnitConverterPage>
   void initState() {
     super.initState();
     _model = _createModel();
-    KeyboardHandler.activeConverterDelegate = this;
+    KeyboardHandler.attachConverter(this);
   }
 
   @override
@@ -91,9 +91,7 @@ class _UnitConverterPageState extends State<UnitConverterPage>
 
   @override
   void dispose() {
-    if (KeyboardHandler.activeConverterDelegate == this) {
-      KeyboardHandler.activeConverterDelegate = null;
-    }
+    KeyboardHandler.detachConverter(this);
     _model.dispose();
     super.dispose();
   }
