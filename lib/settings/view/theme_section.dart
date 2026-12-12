@@ -1,7 +1,6 @@
 import 'package:flex_color_picker/flex_color_picker.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_it/flutter_it.dart';
-import 'package:yaru/yaru.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../app/view/calculator_app.dart';
 import '../../common/view/common_widgets.dart';
@@ -23,9 +22,6 @@ class ThemeSection extends StatelessWidget with WatchItMixin {
     final model = di<SettingsModel>();
     final l10n = context.l10n;
     final themeIndex = watchPropertyValue((SettingsModel m) => m.themeIndex);
-    final useYaruTheme = watchPropertyValue(
-      (SettingsModel m) => m.useYaruTheme,
-    );
     final useCustomThemeColor = watchPropertyValue(
       (SettingsModel m) => m.useCustomThemeColor,
     );
@@ -39,7 +35,8 @@ class ThemeSection extends StatelessWidget with WatchItMixin {
     final iconSetIndex = watchPropertyValue(
       (SettingsModel m) => m.iconSetIndex,
     );
-    return YaruSection(
+
+    return SettingsSection(
       margin: const EdgeInsets.only(
         left: kLargestSpace,
         top: kLargestSpace,
@@ -59,9 +56,7 @@ class ThemeSection extends StatelessWidget with WatchItMixin {
                     Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        YaruSelectableContainer(
-                          padding: const EdgeInsets.all(1),
-                          borderRadius: BorderRadius.circular(15),
+                        _SelectableThemeContainer(
                           selected: themeIndex == i,
                           onTap: () => model.setThemeIndex(i),
                           selectionColor: context.theme.colorScheme.primary,
@@ -79,41 +74,46 @@ class ThemeSection extends StatelessWidget with WatchItMixin {
               ),
             ),
           ),
-          if (!isMobile) ...[
-            YaruTile(
-              title: Text(l10n.useYaruThemeTitle),
-              subtitle: Text(l10n.useYaruThemeDescription),
-              trailing: CommonSwitch(
-                onChanged: model.setUseYaruTheme,
-                value: useYaruTheme,
-              ),
-            ),
-            YaruTile(
+          if (!isMobile)
+            ListTile(
               title: Text(l10n.selectIconThemeTitle),
               subtitle: Text(l10n.selectIconThemeDescription),
-              trailing: YaruPopupMenuButton(
-                itemBuilder: (p0) => IconSet.values
+              trailing: PopupMenuButton<int>(
+                initialValue: iconSetIndex,
+                onSelected: (int value) {
+                  di<SettingsModel>().setIconSetIndex(value);
+                  di<SettingsModel>().scrollIndex = 0;
+                  appRestartNotifier.value = UniqueKey();
+                },
+                itemBuilder: (_) => IconSet.values
                     .map(
-                      (IconSet iconSet) => PopupMenuItem(
+                      (IconSet iconSet) => PopupMenuItem<int>(
                         value: iconSet.index,
                         child: Text(iconSet.name),
                       ),
                     )
                     .toList(),
-                initialValue: iconSetIndex,
-                onSelected: (int? value) {
-                  if (value != null) {
-                    di<SettingsModel>().setIconSetIndex(value);
-                    di<SettingsModel>().scrollIndex = 0;
-                    appRestartNotifier.value = UniqueKey();
-                  }
-                },
-                icon: Icon(Iconz.dropdown),
-                child: Text(IconSet.values[iconSetIndex].name),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(kButtonRadius),
+                    border: Border.all(color: context.colorScheme.outline),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(IconSet.values[iconSetIndex].name),
+                      const SizedBox(width: 6),
+                      Icon(Iconz.dropdown, size: 18),
+                    ],
+                  ),
+                ),
               ),
             ),
-          ],
-          YaruTile(
+          ListTile(
             title: Text(l10n.useCustomThemeColorTitle),
             subtitle: Text(l10n.useCustomThemeColorDescription),
             trailing: CommonSwitch(
@@ -122,9 +122,7 @@ class ThemeSection extends StatelessWidget with WatchItMixin {
             ),
           ),
           if (useCustomThemeColor)
-            YaruTile(
-              title: const Text(''),
-              subtitle: const Text(''),
+            ListTile(
               trailing: ElevatedButton.icon(
                 icon: Icon(Iconz.color),
                 label: Text(l10n.selectColor),
@@ -182,6 +180,45 @@ class ThemeSection extends StatelessWidget with WatchItMixin {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _SelectableThemeContainer extends StatelessWidget {
+  const _SelectableThemeContainer({
+    required this.selected,
+    required this.onTap,
+    required this.selectionColor,
+    required this.child,
+  });
+
+  final bool selected;
+  final VoidCallback onTap;
+  final Color selectionColor;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final borderRadius = BorderRadius.circular(15);
+    return Material(
+      color: Colors.transparent,
+      borderRadius: borderRadius,
+      child: InkWell(
+        borderRadius: borderRadius,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            borderRadius: borderRadius,
+            border: Border.all(
+              color: selected ? selectionColor : Colors.transparent,
+              width: 2,
+            ),
+          ),
+          child: child,
+        ),
       ),
     );
   }

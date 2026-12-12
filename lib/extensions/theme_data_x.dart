@@ -1,5 +1,26 @@
-import 'package:flutter/material.dart';
-import 'package:yaru/yaru.dart';
+import 'package:material_ui/material_ui.dart';
+
+extension ColorScaleX on Color {
+  Color scale({
+    double hue = 0,
+    double saturation = 0,
+    double lightness = 0,
+    double alpha = 0,
+  }) {
+    final hsl = HSLColor.fromColor(this);
+    return hsl
+        .withHue((hsl.hue + hue) % 360)
+        .withSaturation((hsl.saturation + saturation).clamp(0.0, 1.0))
+        .withLightness((hsl.lightness + lightness).clamp(0.0, 1.0))
+        .withAlpha((hsl.alpha + alpha).clamp(0.0, 1.0))
+        .toColor();
+  }
+}
+
+extension ColorSchemeX on ColorScheme {
+  bool get isDark => brightness == Brightness.dark;
+  bool get isLight => brightness == Brightness.light;
+}
 
 extension ThemeDataX on ThemeData {
   bool get isLight => brightness == Brightness.light;

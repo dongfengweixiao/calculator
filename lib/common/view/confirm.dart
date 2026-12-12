@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
-import 'package:yaru/yaru.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../extensions/build_context_x.dart';
 import '../../l10n/l10n.dart';
+import 'common_widgets.dart';
 import 'progress.dart';
 import 'theme.dart';
 import 'ui_constants.dart';
@@ -84,11 +84,10 @@ class _ConfirmationDialogState<T> extends State<ConfirmationDialog<T>> {
     final l10n = context.l10n;
     return AlertDialog(
       titlePadding: widget.titlePadding ?? EdgeInsets.zero,
-      title: YaruDialogTitleBar(
+      title: DialogTitleBar(
         backgroundColor: Colors.transparent,
         title: widget.title,
         isClosable: widget.showCloseIcon,
-        border: BorderSide.none,
       ),
       scrollable: widget.scrollable,
       content: _error != null

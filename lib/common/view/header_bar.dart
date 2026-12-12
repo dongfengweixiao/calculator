@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_it/flutter_it.dart';
-import 'package:yaru/yaru.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:window_manager/window_manager.dart';
 
 import '../../app/app_model.dart';
 import '../../app/view/routing_manager.dart';
@@ -9,6 +9,9 @@ import '../../extensions/target_platform_x.dart';
 import 'global_keys.dart';
 import 'icons.dart';
 import 'nav_back_button.dart';
+import 'ui_constants.dart';
+
+enum HeaderBarStyle { normal, undecorated, hidden }
 
 class HeaderBar extends StatelessWidget
     with WatchItMixin
@@ -17,7 +20,7 @@ class HeaderBar extends StatelessWidget
     super.key,
     this.title,
     this.actions,
-    this.style = YaruTitleBarStyle.normal,
+    this.style = HeaderBarStyle.normal,
     this.titleSpacing = 0,
     this.backgroundColor,
     this.foregroundColor,
@@ -28,7 +31,7 @@ class HeaderBar extends StatelessWidget
 
   final Widget? title;
   final List<Widget>? actions;
-  final YaruTitleBarStyle style;
+  final HeaderBarStyle style;
   final double? titleSpacing;
   final Color? foregroundColor;
   final Color? backgroundColor;
@@ -43,7 +46,9 @@ class HeaderBar extends StatelessWidget
 
     Widget? leading;
 
-    final canPop = watchPropertyValue((RoutingManager m) => m.canPop);
+    final canPop = useBackButton
+        ? watchPropertyValue((RoutingManager m) => m.canPop)
+        : false;
 
     if (useSidebarButton &&
         !context.showMasterPanel &&
@@ -72,30 +77,67 @@ class HeaderBar extends StatelessWidget
     var theStyle = style;
     if (adaptive) {
       theStyle = watchPropertyValue((AppModel m) => m.showWindowControls)
-          ? YaruTitleBarStyle.normal
-          : YaruTitleBarStyle.undecorated;
+          ? HeaderBarStyle.normal
+          : HeaderBarStyle.undecorated;
     }
 
-    return Theme(
-      data: context.theme.copyWith(
-        appBarTheme: AppBarTheme.of(
-          context,
-        ).copyWith(scrolledUnderElevation: 0),
-      ),
-      child: YaruWindowTitleBar(
-        titleSpacing: titleSpacing,
-        actions: [
-          if ((!context.showMasterPanel && isMacOS) && leading != null)
-            Padding(padding: const EdgeInsets.only(left: 10), child: leading),
-          ...?actions,
-        ],
-        leading: !context.showMasterPanel && isMacOS ? null : leading,
-        title: title ?? const Text(''),
-        border: BorderSide.none,
-        backgroundColor:
-            backgroundColor ?? context.theme.scaffoldBackgroundColor,
-        style: theStyle,
-        foregroundColor: foregroundColor,
+    if (theStyle == HeaderBarStyle.hidden) {
+      return const SizedBox.shrink();
+    }
+
+    final bgColor = backgroundColor ?? context.theme.scaffoldBackgroundColor;
+    final fgColor = foregroundColor ?? context.colorScheme.onSurface;
+    final showControls =
+        theStyle == HeaderBarStyle.normal && (isWindows || isLinux);
+
+    return Material(
+      color: bgColor,
+      child: SizedBox(
+        height: kTitleBarHeight,
+        child: Row(
+          children: [
+            if (isMacOS && !context.showMasterPanel) const SizedBox(width: 72),
+            if (leading != null && !(!context.showMasterPanel && isMacOS))
+              Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: leading,
+              ),
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onDoubleTap: () async {
+                  if (await windowManager.isMaximized()) {
+                    await windowManager.unmaximize();
+                  } else {
+                    await windowManager.maximize();
+                  }
+                },
+                child: DragToMoveArea(
+                  child: Container(
+                    alignment: Alignment.centerLeft,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: titleSpacing ?? 12,
+                    ).add(const EdgeInsets.only(left: 12)),
+                    child: DefaultTextStyle(
+                      style:
+                          context.textTheme.titleMedium?.copyWith(
+                            color: fgColor,
+                            fontWeight: FontWeight.w500,
+                          ) ??
+                          TextStyle(color: fgColor, fontSize: 16),
+                      overflow: TextOverflow.ellipsis,
+                      child: title ?? const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if ((!context.showMasterPanel && isMacOS) && leading != null)
+              Padding(padding: const EdgeInsets.only(left: 10), child: leading),
+            ...?actions,
+            if (showControls) _DesktopWindowControls(foregroundColor: fgColor),
+          ],
+        ),
       ),
     );
   }
@@ -103,10 +145,136 @@ class HeaderBar extends StatelessWidget
   @override
   Size get preferredSize => Size(
     0,
-    isMobile
-        ? (style == YaruTitleBarStyle.hidden ? 0 : kYaruTitleBarHeight)
-        : kToolbarHeight,
+    style == HeaderBarStyle.hidden
+        ? 0
+        : (isMobile ? kToolbarHeight : kTitleBarHeight),
   );
+}
+
+class _DesktopWindowControls extends StatefulWidget {
+  const _DesktopWindowControls({required this.foregroundColor});
+
+  final Color foregroundColor;
+
+  @override
+  State<_DesktopWindowControls> createState() => _DesktopWindowControlsState();
+}
+
+class _DesktopWindowControlsState extends State<_DesktopWindowControls>
+    with WindowListener {
+  bool _isMaximized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    windowManager.addListener(this);
+    _syncMaximized();
+  }
+
+  @override
+  void dispose() {
+    windowManager.removeListener(this);
+    super.dispose();
+  }
+
+  Future<void> _syncMaximized() async {
+    final maximized = await windowManager.isMaximized();
+    if (mounted) {
+      setState(() => _isMaximized = maximized);
+    }
+  }
+
+  @override
+  void onWindowMaximize() {
+    if (mounted) setState(() => _isMaximized = true);
+  }
+
+  @override
+  void onWindowUnmaximize() {
+    if (mounted) setState(() => _isMaximized = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _WindowControlButton(
+          icon: Icons.minimize_rounded,
+          foregroundColor: widget.foregroundColor,
+          onPressed: () => windowManager.minimize(),
+        ),
+        _WindowControlButton(
+          icon: _isMaximized
+              ? Icons.filter_none_rounded
+              : Icons.crop_square_rounded,
+          iconSize: _isMaximized ? 14 : 16,
+          foregroundColor: widget.foregroundColor,
+          onPressed: () async {
+            if (_isMaximized) {
+              await windowManager.unmaximize();
+            } else {
+              await windowManager.maximize();
+            }
+          },
+        ),
+        _WindowControlButton(
+          icon: Icons.close_rounded,
+          foregroundColor: widget.foregroundColor,
+          isClose: true,
+          onPressed: () => windowManager.close(),
+        ),
+      ],
+    );
+  }
+}
+
+class _WindowControlButton extends StatefulWidget {
+  const _WindowControlButton({
+    required this.icon,
+    required this.foregroundColor,
+    required this.onPressed,
+    this.isClose = false,
+    this.iconSize = 16,
+  });
+
+  final IconData icon;
+  final Color foregroundColor;
+  final VoidCallback onPressed;
+  final bool isClose;
+  final double iconSize;
+
+  @override
+  State<_WindowControlButton> createState() => _WindowControlButtonState();
+}
+
+class _WindowControlButtonState extends State<_WindowControlButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final hoverBg = widget.isClose
+        ? const Color(0xFFE81123)
+        : widget.foregroundColor.withValues(alpha: 0.08);
+    final iconColor = widget.isClose && _hovered
+        ? Colors.white
+        : widget.foregroundColor;
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onTap: widget.onPressed,
+        child: Container(
+          width: 46,
+          height: kTitleBarHeight,
+          color: _hovered ? hoverBg : Colors.transparent,
+          alignment: Alignment.center,
+          child: Icon(widget.icon, size: widget.iconSize, color: iconColor),
+        ),
+      ),
+    );
+  }
 }
 
 class SidebarButton extends StatelessWidget {

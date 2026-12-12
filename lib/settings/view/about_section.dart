@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart' hide AboutDialog, LicensePage;
 import 'package:flutter_it/flutter_it.dart';
-import 'package:yaru/yaru.dart';
+import 'package:material_ui/material_ui.dart' hide AboutDialog, LicensePage;
 
 import '../../app/app_model.dart';
 import '../../app_config.dart';
+import '../../common/view/common_widgets.dart';
 import '../../common/view/ui_constants.dart';
 import '../../l10n/l10n.dart';
 import 'about_page.dart';
@@ -15,7 +15,7 @@ class AboutSection extends StatelessWidget with WatchItMixin {
   @override
   Widget build(BuildContext context) {
     final text = '${context.l10n.about} ${AppConfig.appTitle}';
-    return YaruSection(
+    return SettingsSection(
       headline: Text(text),
       margin: const EdgeInsets.all(kLargestSpace),
       child: const Column(children: [_AboutTile(), _LicenseTile()]),
@@ -30,7 +30,7 @@ class _AboutTile extends StatelessWidget with WatchItMixin {
   Widget build(BuildContext context) {
     final currentVersion = watchPropertyValue((AppModel m) => m.version);
 
-    return YaruTile(
+    return ListTile(
       title: Text('${context.l10n.version}: $currentVersion'),
       trailing: OutlinedButton(
         onPressed: () => showDialog(
@@ -48,7 +48,7 @@ class _LicenseTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return YaruTile(
+    return ListTile(
       title: Text('${context.l10n.license}: GPL3'),
       trailing: OutlinedButton(
         onPressed: () => showDialog(
@@ -57,7 +57,6 @@ class _LicenseTile extends StatelessWidget {
         ),
         child: Text(context.l10n.dependencies),
       ),
-      enabled: true,
     );
   }
 }

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Dark theme colors (Default theme in Windows Calculator)
 class CalculatorDarkColors {

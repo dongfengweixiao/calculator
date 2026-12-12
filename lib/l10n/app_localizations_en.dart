@@ -36,13 +36,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cancel => 'Cancel';
 
   @override
-  String get useYaruThemeTitle => 'Use Yaru theme';
-
-  @override
-  String get useYaruThemeDescription =>
-      'Use the Yaru theme for the application.';
-
-  @override
   String get selectIconThemeTitle => 'Select icon theme';
 
   @override

@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_it/flutter_it.dart';
-import 'package:yaru/yaru.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../app_config.dart';
 import '../../common/view/header_bar.dart';
@@ -21,7 +20,7 @@ class MasterPanel extends StatelessWidget {
           includeBackButton: false,
           includeSidebarButton: false,
           backgroundColor: Colors.transparent,
-          style: YaruTitleBarStyle.undecorated,
+          style: HeaderBarStyle.undecorated,
           adaptive: false,
           title: Text(AppConfig.appTitle),
         ),

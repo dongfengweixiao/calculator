@@ -9,8 +9,6 @@
     "system": "System",
     "ok": "OK",
     "cancel": "Cancel",
-    "useYaruThemeTitle": "Use Yaru theme",
-    "useYaruThemeDescription": "Use the Yaru theme for the application.",
     "selectIconThemeTitle": "Select icon theme",
     "selectIconThemeDescription": "Choose an icon theme for the application.",
     "useCustomThemeColorTitle": "Use custom accent color",

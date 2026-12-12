@@ -1,12 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_it/flutter_it.dart';
-import 'package:yaru/yaru.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../app/view/routing_manager.dart';
 import '../../settings/settings_model.dart';
-import 'icons.dart';
 
-class NavBackButton extends StatelessWidget with WatchItMixin {
+class NavBackButton extends StatelessWidget {
   const NavBackButton({super.key});
 
   @override
@@ -16,17 +14,6 @@ class NavBackButton extends StatelessWidget with WatchItMixin {
       di<RoutingManager>().pop();
     }
 
-    final useYaruTheme = watchPropertyValue(
-      (SettingsModel m) => m.useYaruTheme,
-    );
-
-    if (useYaruTheme) {
-      return YaruBackButton(
-        style: YaruBackButtonStyle.rounded,
-        onPressed: onTap,
-        icon: Icon(Iconz.goBack),
-      );
-    }
     return Center(child: BackButton(onPressed: onTap));
   }
 }

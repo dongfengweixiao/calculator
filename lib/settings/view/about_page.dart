@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_it/flutter_it.dart';
 import 'package:github/github.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:yaru/yaru.dart';
 
 import '../../app/app_model.dart';
 import '../../app_config.dart';
+import '../../common/view/common_widgets.dart';
 import '../../common/view/progress.dart';
 import '../../common/view/tapable_text.dart';
 import '../../common/view/ui_constants.dart';
@@ -22,8 +22,7 @@ class AboutDialog extends StatelessWidget {
     return AlertDialog(
       titlePadding: EdgeInsets.zero,
       contentPadding: EdgeInsets.zero,
-      title: YaruDialogTitleBar(
-        border: BorderSide.none,
+      title: DialogTitleBar(
         backgroundColor: context.theme.dialogTheme.backgroundColor,
         title: Text(context.l10n.contributors),
       ),
@@ -60,6 +59,17 @@ class _AboutPageState extends State<_AboutPage> {
     );
     const maxLines = 3;
 
+    Widget buildPlaceholder() => Container(
+      width: _kTileSize,
+      height: _kTileSize,
+      color: context.colorScheme.surfaceContainerHighest,
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.person_outline_rounded,
+        color: context.colorScheme.onSurfaceVariant,
+      ),
+    );
+
     return Column(
       children: [
         Expanded(
@@ -91,42 +101,24 @@ class _AboutPageState extends State<_AboutPage> {
                         itemBuilder: (context, index) {
                           final e = snapshot.data!.elementAt(index);
                           return Tooltip(
-                            message: e.login,
-                            child: YaruBanner(
-                              padding: EdgeInsets.zero,
-                              onTap: e.htmlUrl == null
-                                  ? null
-                                  : () => launchUrl(Uri.parse(e.htmlUrl!)),
-                              child: SizedBox.square(
-                                dimension: _kTileSize,
-                                child: ClipRRect(
-                                  borderRadius: const BorderRadius.all(radius),
+                            message: e.login ?? '',
+                            child: Material(
+                              color: Colors.transparent,
+                              borderRadius: const BorderRadius.all(radius),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: e.htmlUrl == null
+                                    ? null
+                                    : () => launchUrl(Uri.parse(e.htmlUrl!)),
+                                child: SizedBox.square(
+                                  dimension: _kTileSize,
                                   child: e.avatarUrl == null
-                                      ? const YaruPlaceholderIcon(
-                                          borderRadius:
-                                              BorderRadiusDirectional.vertical(
-                                                top: radius,
-                                                bottom: radius,
-                                              ),
-                                          size: Size.square(_kTileSize),
-                                        )
+                                      ? buildPlaceholder()
                                       : Image.network(
                                           e.avatarUrl!,
                                           fit: BoxFit.cover,
-                                          errorBuilder:
-                                              (_, __, ___) =>
-                                                  const YaruPlaceholderIcon(
-                                                    borderRadius:
-                                                        BorderRadiusDirectional
-                                                            .vertical(
-                                                              top: radius,
-                                                              bottom: radius,
-                                                            ),
-                                                    size:
-                                                        Size.square(
-                                                          _kTileSize,
-                                                        ),
-                                                  ),
+                                          errorBuilder: (_, _, _) =>
+                                              buildPlaceholder(),
                                         ),
                                 ),
                               ),
@@ -175,9 +167,7 @@ class _AboutPageState extends State<_AboutPage> {
                           height: kSmallestSpace,
                           decoration: BoxDecoration(
                             color: context.theme.colorScheme.onSurface,
-                            borderRadius: BorderRadius.circular(
-                              kYaruButtonRadius,
-                            ),
+                            borderRadius: BorderRadius.circular(kButtonRadius),
                           ),
                         ),
                         Flexible(
@@ -223,7 +213,8 @@ class _AboutPageState extends State<_AboutPage> {
 }
 
 const _acknowledgements = <String, String?>{
-  'Microsoft (Windows Calculator Engine)': 'https://github.com/microsoft/calculator',
+  'Microsoft (Windows Calculator Engine)':
+      'https://github.com/microsoft/calculator',
   'ThomasBurkhart (watch_it state management and get_it)':
       'https://github.com/sponsors/escamoteur',
 };

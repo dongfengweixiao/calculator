@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_it/flutter_it.dart';
-import 'package:yaru/yaru.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../common/view/global_keys.dart';
 import '../../common/view/ui_constants.dart';
+import '../../extensions/build_context_x.dart';
 import 'master_item.dart';
 import 'routing_manager.dart';
 
@@ -59,20 +59,34 @@ class MasterTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isSelected = selected ?? false;
+    final colorScheme = context.colorScheme;
+
     return Padding(
-      padding: const EdgeInsets.only(bottom: kSmallestSpace),
-      child: YaruMasterTile(
+      padding: const EdgeInsets.symmetric(
+        horizontal: kMediumSpace,
+        vertical: 2,
+      ),
+      child: ListTile(
+        dense: true,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(kButtonRadius),
+        ),
+        selected: isSelected,
+        selectedTileColor: colorScheme.secondaryContainer.withValues(
+          alpha: 0.6,
+        ),
+        selectedColor: colorScheme.onSecondaryContainer,
+        leading: leading,
         title: title,
+        subtitle: subtitle,
+        trailing: trailing,
         onTap: () {
           masterScaffoldKey.currentState
             ?..closeEndDrawer()
             ..closeDrawer();
           onTap();
         },
-        selected: selected,
-        leading: leading,
-        subtitle: subtitle,
-        trailing: trailing,
       ),
     );
   }

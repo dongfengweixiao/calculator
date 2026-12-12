@@ -1,7 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_it/flutter_it.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../extensions/target_platform_x.dart';
 import 'app.dart';
 import 'splash_screen.dart';
 
@@ -32,9 +31,7 @@ class _CalculatorAppState extends State<CalculatorApp> {
         builder: (context, snapshot) => snapshot.hasError
             ? SplashScreen(body: Center(child: Text(snapshot.error.toString())))
             : snapshot.hasData
-            ? isLinux
-                  ? const YaruCalculatorApp()
-                  : const MaterialCalculatorApp()
+            ? const MaterialCalculatorApp()
             : const SplashScreen(),
       );
     },

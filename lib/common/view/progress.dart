@@ -1,12 +1,8 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_it/flutter_it.dart';
-import 'package:yaru/yaru.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../extensions/build_context_x.dart';
-import '../../extensions/target_platform_x.dart';
-import '../../settings/settings_model.dart';
 
-class Progress extends StatelessWidget with WatchItMixin {
+class Progress extends StatelessWidget {
   const Progress({
     super.key,
     this.value,
@@ -34,44 +30,33 @@ class Progress extends StatelessWidget with WatchItMixin {
 
   @override
   Widget build(BuildContext context) {
-    final useYaruTheme = watchPropertyValue(
-      (SettingsModel m) => m.useYaruTheme,
+    final bg = value == null
+        ? null
+        : (backgroundColor ??
+              context.theme.colorScheme.primary.withValues(alpha: 0.3));
+    return Padding(
+      padding: padding ?? const EdgeInsets.all(4),
+      child: adaptive
+          ? CircularProgressIndicator.adaptive(
+              strokeWidth: strokeWidth,
+              value: value,
+              backgroundColor: bg,
+            )
+          : CircularProgressIndicator(
+              strokeWidth: strokeWidth,
+              value: value,
+              color: color,
+              valueColor: valueColor,
+              strokeCap: strokeCap,
+              semanticsLabel: semanticsLabel,
+              semanticsValue: semanticsValue,
+              backgroundColor: bg,
+            ),
     );
-    return useYaruTheme && isLinux
-        ? YaruCircularProgressIndicator(
-            strokeWidth: strokeWidth,
-            value: value,
-            color: color,
-            trackColor: backgroundColor,
-          )
-        : Padding(
-            padding: padding ?? const EdgeInsets.all(4),
-            child: adaptive
-                ? CircularProgressIndicator.adaptive(
-                    strokeWidth: strokeWidth,
-                    value: value,
-                    backgroundColor: value == null
-                        ? null
-                        : (backgroundColor ??
-                              context.theme.colorScheme.primary.withValues(
-                                alpha: 0.3,
-                              )),
-                  )
-                : CircularProgressIndicator(
-                    strokeWidth: strokeWidth,
-                    value: value,
-                    backgroundColor: value == null
-                        ? null
-                        : (backgroundColor ??
-                              context.theme.colorScheme.primary.withValues(
-                                alpha: 0.3,
-                              )),
-                  ),
-          );
   }
 }
 
-class LinearProgress extends StatelessWidget with WatchItMixin {
+class LinearProgress extends StatelessWidget {
   const LinearProgress({
     super.key,
     this.color,
@@ -86,21 +71,12 @@ class LinearProgress extends StatelessWidget with WatchItMixin {
 
   @override
   Widget build(BuildContext context) {
-    final useYaruTheme = watchPropertyValue(
-      (SettingsModel m) => m.useYaruTheme,
+    return LinearProgressIndicator(
+      value: value,
+      minHeight: trackHeight,
+      color: color,
+      backgroundColor: backgroundColor,
+      borderRadius: BorderRadius.circular(2),
     );
-    return useYaruTheme
-        ? YaruLinearProgressIndicator(
-            value: value,
-            strokeWidth: trackHeight,
-            color: color,
-          )
-        : LinearProgressIndicator(
-            value: value,
-            minHeight: trackHeight,
-            color: color,
-            backgroundColor: backgroundColor,
-            borderRadius: BorderRadius.circular(2),
-          );
   }
 }

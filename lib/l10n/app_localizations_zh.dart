@@ -36,12 +36,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cancel => '取消';
 
   @override
-  String get useYaruThemeTitle => '使用 Yaru 主题';
-
-  @override
-  String get useYaruThemeDescription => '为应用程序使用 Yaru 主题。';
-
-  @override
   String get selectIconThemeTitle => '选择图标主题';
 
   @override

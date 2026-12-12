@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-import 'package:yaru/yaru.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../common/view/ui_constants.dart';
 
@@ -21,7 +20,7 @@ class ThemeTile extends StatelessWidget {
     );
     final darkContainer = Container(
       decoration: BoxDecoration(
-        color: YaruColors.coolGrey,
+        color: const Color(0xFF333333),
         borderRadius: borderRadius2,
       ),
     );
@@ -37,6 +36,7 @@ class ThemeTile extends StatelessWidget {
         ),
       ),
     );
+    final iconColor = themeMode == ThemeMode.dark ? Colors.white : Colors.black;
     return Stack(
       alignment: Alignment.topRight,
       children: [
@@ -74,31 +74,14 @@ class ThemeTile extends StatelessWidget {
         ),
         Positioned(
           right: 8,
-          top: 5,
+          top: 6,
           child: Row(
             mainAxisSize: MainAxisSize.min,
+            spacing: 4,
             children: [
-              Icon(
-                YaruIcons.window_minimize,
-                color: themeMode == ThemeMode.dark
-                    ? Colors.white
-                    : Colors.black,
-                size: 15,
-              ),
-              Icon(
-                YaruIcons.window_maximize,
-                size: 15,
-                color: themeMode == ThemeMode.dark
-                    ? Colors.white
-                    : Colors.black,
-              ),
-              Icon(
-                YaruIcons.window_close,
-                size: 15,
-                color: themeMode == ThemeMode.dark
-                    ? Colors.white
-                    : Colors.black,
-              ),
+              Icon(Icons.minimize_rounded, color: iconColor, size: 12),
+              Icon(Icons.crop_square_rounded, color: iconColor, size: 12),
+              Icon(Icons.close_rounded, color: iconColor, size: 12),
             ],
           ),
         ),

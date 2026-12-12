@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const kLargestSpace = 20.0;
 
@@ -102,3 +102,11 @@ const kShowLeadingThreshold = 1500;
 const kCalculatorAppDefaultColor = Color(0xFFed3c63);
 
 const kMobileScaffoldBackgroundColor = Color.fromARGB(255, 14, 14, 14);
+
+const kButtonRadius = 8.0;
+
+const kButtonHeight = 36.0;
+
+const kContainerRadius = 10.0;
+
+const kTitleBarHeight = 46.0;

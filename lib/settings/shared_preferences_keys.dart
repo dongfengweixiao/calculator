@@ -1,6 +1,5 @@
 class SPKeys {
   static const themeIndex = 'themeIndex';
-  static const useYaruTheme = 'useYaruTheme';
   static const customThemeColor = 'customThemeColor';
   static const useCustomThemeColor = 'useCustomThemeColor';
   static const iconSetIndex = 'iconSetIndex';

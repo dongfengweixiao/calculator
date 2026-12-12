@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:safe_change_notifier/safe_change_notifier.dart';
 
-import 'shared_preferences_keys.dart';
+import '../common/view/icons.dart';
 import 'settings_service.dart';
+import 'shared_preferences_keys.dart';
 
 class SettingsModel extends SafeChangeNotifier {
   SettingsModel({required SettingsService service}) : _service = service {
@@ -26,10 +27,6 @@ class SettingsModel extends SafeChangeNotifier {
   int get themeIndex => _service.getInt(SPKeys.themeIndex) ?? 0;
   void setThemeIndex(int value) => _service.setValue(SPKeys.themeIndex, value);
 
-  bool get useYaruTheme => _service.getBool(SPKeys.useYaruTheme) ?? false;
-  void setUseYaruTheme(bool value) =>
-      _service.setValue(SPKeys.useYaruTheme, value);
-
   int? get customThemeColor => _service.getInt(SPKeys.customThemeColor);
   void setCustomThemeColor(int? value) =>
       _service.setValue(SPKeys.customThemeColor, value);
@@ -38,7 +35,14 @@ class SettingsModel extends SafeChangeNotifier {
   void setUseCustomThemeColor(bool value) =>
       _service.setValue(SPKeys.useCustomThemeColor, value);
 
-  int get iconSetIndex => _service.getInt(SPKeys.iconSetIndex) ?? 0;
+  int get iconSetIndex {
+    final stored = _service.getInt(SPKeys.iconSetIndex);
+    if (stored != null && stored >= 0 && stored < IconSet.values.length) {
+      return stored;
+    }
+    return IconSet.platformDefaultIndex;
+  }
+
   void setIconSetIndex(int value) =>
       _service.setValue(SPKeys.iconSetIndex, value);
 

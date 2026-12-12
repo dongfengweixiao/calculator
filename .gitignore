@@ -255,3 +255,6 @@ QWEN.md
 .cline/
 .clinerules
 cline.json
+
+# FVM Version Cache
+.fvm/

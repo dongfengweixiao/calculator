@@ -1,13 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_it/flutter_it.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:safe_change_notifier/safe_change_notifier.dart';
-import 'package:yaru/yaru.dart';
 
+import '../../common/view/common_widgets.dart';
 import '../../common/view/icons.dart';
 import '../../common/view/ui_constants.dart';
+import '../../extensions/build_context_x.dart';
 import '../../l10n/l10n.dart';
 
 class LicensesDialog extends StatefulWidget with WatchItStatefulWidgetMixin {
@@ -18,6 +19,8 @@ class LicensesDialog extends StatefulWidget with WatchItStatefulWidgetMixin {
 }
 
 class _LicensesDialogState extends State<LicensesDialog> {
+  int _selectedIndex = 0;
+
   @override
   void initState() {
     super.initState();
@@ -28,30 +31,142 @@ class _LicensesDialogState extends State<LicensesDialog> {
   Widget build(BuildContext context) {
     final packages = watchPropertyValue((LicenseStore s) => s.packages);
     final model = di<LicenseStore>();
+    final colorScheme = context.colorScheme;
+
+    final safeIndex = packages.isEmpty
+        ? -1
+        : _selectedIndex.clamp(0, packages.length - 1);
+
     return Dialog(
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(kContainerRadius),
+      ),
       child: SizedBox(
         height: 800,
         width: 800,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(kYaruContainerRadius),
-          child: YaruMasterDetailPage(
-            appBar: YaruDialogTitleBar(
-              shape: const RoundedRectangleBorder(),
-              backgroundColor: YaruMasterDetailTheme.of(context).sideBarColor,
-              border: BorderSide.none,
-              isClosable: false,
-              title: Text(context.l10n.dependencies),
-            ),
-            length: packages.length,
-            tileBuilder: (context, index, selected, availableWidth) =>
-                YaruMasterTile(
-                  selected: selected,
-                  title: Text(packages[index]),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isWide = constraints.maxWidth >= 560;
+            if (!isWide) {
+              return _NarrowLicensesView(
+                packages: packages,
+                model: model,
+              );
+            }
+
+            return Row(
+              children: [
+                SizedBox(
+                  width: 240,
+                  child: Container(
+                    color: colorScheme.surfaceContainerLow,
+                    child: Column(
+                      children: [
+                        DialogTitleBar(
+                          isClosable: false,
+                          title: Text(context.l10n.dependencies),
+                        ),
+                        Expanded(
+                          child: ListView.builder(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: kSmallestSpace,
+                              vertical: kSmallestSpace,
+                            ),
+                            itemCount: packages.length,
+                            itemBuilder: (context, index) {
+                              final selected = index == safeIndex;
+                              return ListTile(
+                                dense: true,
+                                selected: selected,
+                                selectedTileColor: colorScheme
+                                    .secondaryContainer
+                                    .withValues(alpha: 0.6),
+                                selectedColor: colorScheme.onSecondaryContainer,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    kButtonRadius,
+                                  ),
+                                ),
+                                title: Text(
+                                  packages[index],
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                onTap: () =>
+                                    setState(() => _selectedIndex = index),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-            pageBuilder: (context, index) =>
-                LicenseView(licenses: model.licenses(model.packages[index])),
-          ),
+                const VerticalDivider(width: 1),
+                Expanded(
+                  child: safeIndex >= 0
+                      ? LicenseView(
+                          key: ValueKey(packages[safeIndex]),
+                          licenses: model.licenses(packages[safeIndex]),
+                        )
+                      : Scaffold(
+                          appBar: DialogTitleBar(
+                            onClose: () => Navigator.of(
+                              context,
+                              rootNavigator: true,
+                            ).pop(),
+                          ),
+                          body: const Center(
+                            child: CircularProgressIndicator.adaptive(),
+                          ),
+                        ),
+                ),
+              ],
+            );
+          },
         ),
+      ),
+    );
+  }
+}
+
+class _NarrowLicensesView extends StatefulWidget {
+  const _NarrowLicensesView({required this.packages, required this.model});
+
+  final List<String> packages;
+  final LicenseStore model;
+
+  @override
+  State<_NarrowLicensesView> createState() => _NarrowLicensesViewState();
+}
+
+class _NarrowLicensesViewState extends State<_NarrowLicensesView> {
+  String? _selectedPackage;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_selectedPackage != null) {
+      return LicenseView(
+        key: ValueKey(_selectedPackage),
+        licenses: widget.model.licenses(_selectedPackage!),
+        onBack: () => setState(() => _selectedPackage = null),
+      );
+    }
+
+    return Scaffold(
+      appBar: DialogTitleBar(
+        title: Text(context.l10n.dependencies),
+        onClose: () => Navigator.of(context, rootNavigator: true).pop(),
+      ),
+      body: ListView.builder(
+        itemCount: widget.packages.length,
+        itemBuilder: (context, index) {
+          final pkg = widget.packages[index];
+          return ListTile(
+            title: Text(pkg),
+            onTap: () => setState(() => _selectedPackage = pkg),
+          );
+        },
       ),
     );
   }
@@ -74,9 +189,10 @@ class LicenseStore extends SafeChangeNotifier {
 }
 
 class LicenseView extends StatefulWidget {
-  const LicenseView({super.key, required this.licenses});
+  const LicenseView({super.key, required this.licenses, this.onBack});
 
   final List<LicenseEntry> licenses;
+  final VoidCallback? onBack;
 
   @override
   State<LicenseView> createState() => _LicenseViewState();
@@ -93,19 +209,15 @@ class _LicenseViewState extends State<LicenseView> {
 
   @override
   Widget build(BuildContext context) {
-    return YaruDetailPage(
-      appBar: YaruDialogTitleBar(
-        shape: const RoundedRectangleBorder(),
-        border: BorderSide.none,
-        onClose: (p0) => Navigator.of(context, rootNavigator: true).pop(),
-        backgroundColor: Colors.transparent,
-        leading: Visibility(
-          visible: Navigator.of(context).canPop(),
-          child: YaruBackButton(
-            style: YaruBackButtonStyle.rounded,
-            icon: Icon(Iconz.goBack),
-          ),
-        ),
+    return Scaffold(
+      appBar: DialogTitleBar(
+        onClose: () => Navigator.of(context, rootNavigator: true).pop(),
+        leading: widget.onBack != null
+            ? IconButton(
+                icon: Icon(Iconz.goBack),
+                onPressed: widget.onBack,
+              )
+            : null,
         title: Text(widget.licenses.first.packages.first),
       ),
       body: PageView.builder(
@@ -158,7 +270,8 @@ class NaviBar extends StatelessWidget {
   final int length;
   final PageController controller;
 
-  int get _currentPage => controller.page?.round() ?? 0;
+  int get _currentPage =>
+      controller.hasClients ? (controller.page?.round() ?? 0) : 0;
   bool get _hasPreviousPage => _currentPage > 0;
   bool get _hasNextPage => _currentPage < length - 1;
 
@@ -180,6 +293,7 @@ class NaviBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = context.colorScheme;
     return AnimatedBuilder(
       animation: controller,
       builder: (context, child) => Row(
@@ -192,10 +306,33 @@ class NaviBar extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: YaruPageIndicator(
-              length: length,
-              page: _currentPage,
-              onTap: _animateToPage,
+            child: Center(
+              child: length <= 10
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: List.generate(length, (index) {
+                        final selected = index == _currentPage;
+                        return GestureDetector(
+                          onTap: () => _animateToPage(index),
+                          child: AnimatedContainer(
+                            duration: kSlideDuration,
+                            margin: const EdgeInsets.symmetric(horizontal: 4),
+                            width: selected ? 10 : 7,
+                            height: selected ? 10 : 7,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: selected
+                                  ? colorScheme.primary
+                                  : colorScheme.outlineVariant,
+                            ),
+                          ),
+                        );
+                      }),
+                    )
+                  : Text(
+                      '${_currentPage + 1} / $length',
+                      style: context.textTheme.bodyMedium,
+                    ),
             ),
           ),
           Padding(
