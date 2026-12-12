@@ -94,6 +94,7 @@ class _ProgrammerOperatorPanelRowState
         context: context,
         anchorKey: _bitShiftKey,
         contentWidth: 236,
+        estimatedHeight: 190,
         contentBuilder: (dialogContext) => SizedBox(
           width: 236,
           child: BitShiftFlyout(

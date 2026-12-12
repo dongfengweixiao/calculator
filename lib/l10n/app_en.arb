@@ -84,5 +84,10 @@
     "unitDaySingular": "day",
     "unitDayPlural": "days",
     "fullKeypad": "Full keypad",
-    "bitTogglingKeypad": "Bit toggling keypad"
+    "bitTogglingKeypad": "Bit toggling keypad",
+    "errorDivideByZero": "Cannot divide by zero",
+    "errorInvalidInput": "Invalid input",
+    "errorResultUndefined": "Result is undefined",
+    "errorOverflow": "Overflow",
+    "errorNotEnoughMemory": "Not enough memory"
 }

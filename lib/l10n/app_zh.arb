@@ -84,5 +84,10 @@
     "unitDaySingular": "天",
     "unitDayPlural": "天",
     "fullKeypad": "全键盘",
-    "bitTogglingKeypad": "位切换键盘"
+    "bitTogglingKeypad": "位切换键盘",
+    "errorDivideByZero": "除数不能为零",
+    "errorInvalidInput": "无效输入",
+    "errorResultUndefined": "结果未定义",
+    "errorOverflow": "溢出",
+    "errorNotEnoughMemory": "内存不足"
 }

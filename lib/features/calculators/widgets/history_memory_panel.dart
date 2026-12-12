@@ -293,6 +293,7 @@ class _HistoryItemTileState extends State<_HistoryItemTile> {
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         onSecondaryTapDown: (d) => _showMenu(context, d.globalPosition),
+        onLongPressStart: (d) => _showMenu(context, d.globalPosition),
         child: Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Material(
@@ -475,6 +476,7 @@ class _MemoryItemTileState extends State<_MemoryItemTile> {
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         onSecondaryTapDown: (d) => _showMenu(context, d.globalPosition),
+        onLongPressStart: (d) => _showMenu(context, d.globalPosition),
         child: Padding(
           padding: const EdgeInsets.only(bottom: 6),
           child: Material(

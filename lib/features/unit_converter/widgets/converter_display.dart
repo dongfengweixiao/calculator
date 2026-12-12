@@ -69,6 +69,7 @@ class _ConverterDisplayState extends State<ConverterDisplay> {
       child: GestureDetector(
         onTap: widget.onTap,
         onSecondaryTapDown: (d) => _showContextMenu(context, d.globalPosition),
+        onLongPressStart: (d) => _showContextMenu(context, d.globalPosition),
         behavior: HitTestBehavior.opaque,
         child: Container(
           margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),

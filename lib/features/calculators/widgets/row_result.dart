@@ -11,6 +11,7 @@ class RowResult extends StatelessWidget {
   final VoidCallback? onCopy;
   final VoidCallback? onPaste;
   final bool compact;
+  final bool hasError;
   final String result;
 
   const RowResult({
@@ -20,6 +21,7 @@ class RowResult extends StatelessWidget {
     this.onCopy,
     this.onPaste,
     this.compact = false,
+    this.hasError = false,
     this.result = '0',
   });
 
@@ -31,6 +33,7 @@ class RowResult extends StatelessWidget {
       onCopy: onCopy,
       onPaste: onPaste,
       compact: compact,
+      hasError: hasError,
       result: result,
     );
   }

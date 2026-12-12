@@ -8,6 +8,7 @@ Future<void> showCalculatorFlyout({
   required BuildContext context,
   required GlobalKey anchorKey,
   required double contentWidth,
+  double estimatedHeight = 140.0,
   required Widget Function(BuildContext dialogContext) contentBuilder,
 }) async {
   final renderBox = anchorKey.currentContext?.findRenderObject() as RenderBox?;
@@ -28,9 +29,17 @@ Future<void> showCalculatorFlyout({
     double.infinity,
   );
   final left = anchor.left.clamp(4.0, maxLeft);
-  final top = (anchor.bottom + 4.0).clamp(
+  final preferredTop = anchor.bottom + 4.0;
+  final maxTop = (overlaySize.height - estimatedHeight - 8.0).clamp(
     4.0,
-    (overlaySize.height - 60.0).clamp(4.0, double.infinity),
+    double.infinity,
+  );
+  final top = preferredTop <= maxTop
+      ? preferredTop
+      : (anchor.top - estimatedHeight - 4.0).clamp(4.0, maxTop);
+  final maxContentHeight = (overlaySize.height - top - 8.0).clamp(
+    60.0,
+    double.infinity,
   );
 
   final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -65,9 +74,12 @@ Future<void> showCalculatorFlyout({
               borderRadius: BorderRadius.circular(8),
               side: BorderSide(color: borderColor),
             ),
-            child: Padding(
-              padding: const EdgeInsets.all(padding),
-              child: contentBuilder(dialogContext),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxContentHeight),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(padding),
+                child: contentBuilder(dialogContext),
+              ),
             ),
           ),
         ),

@@ -236,24 +236,28 @@ class OpenParenthesisButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = IconTheme.of(context).color;
     return CalcButton(
       onPressed: onPressed,
       child: count == 0
           ? const Text('(', style: TextStyle(fontSize: 16))
-          : EasyRichText(
-              '($count',
-              defaultStyle: TextStyle(fontSize: 16, color: fg),
-              patternList: [
-                EasyRichTextPattern(
-                  targetString: '$count',
-                  subScript: true,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
+          : Builder(
+              builder: (innerContext) {
+                final fg = DefaultTextStyle.of(innerContext).style.color;
+                return EasyRichText(
+                  '($count',
+                  defaultStyle: TextStyle(fontSize: 16, color: fg),
+                  patternList: [
+                    EasyRichTextPattern(
+                      targetString: '$count',
+                      subScript: true,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
     );
   }

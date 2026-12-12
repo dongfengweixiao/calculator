@@ -85,10 +85,6 @@ class _CalculationExpressionState extends State<CalculationExpression> {
     final colorScheme = Theme.of(context).colorScheme;
     final exprColor = colorScheme.onSurface.withValues(alpha: 0.62);
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _updateScrollIndicators();
-    });
-
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Row(
@@ -103,21 +99,27 @@ class _CalculationExpressionState extends State<CalculationExpression> {
               },
             ),
           Expanded(
-            child: SingleChildScrollView(
-              controller: _scrollController,
-              scrollDirection: Axis.horizontal,
-              reverse: true,
-              child: Align(
-                alignment: Alignment.bottomRight,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(
-                    widget.expression,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: exprColor,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+            child: NotificationListener<ScrollMetricsNotification>(
+              onNotification: (_) {
+                _updateScrollIndicators();
+                return false;
+              },
+              child: SingleChildScrollView(
+                controller: _scrollController,
+                scrollDirection: Axis.horizontal,
+                reverse: true,
+                child: Align(
+                  alignment: Alignment.bottomRight,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text(
+                      widget.expression,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: exprColor,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
                 ),

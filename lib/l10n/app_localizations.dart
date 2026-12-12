@@ -604,6 +604,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Bit toggling keypad'**
   String get bitTogglingKeypad;
+
+  /// No description provided for @errorDivideByZero.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot divide by zero'**
+  String get errorDivideByZero;
+
+  /// No description provided for @errorInvalidInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid input'**
+  String get errorInvalidInput;
+
+  /// No description provided for @errorResultUndefined.
+  ///
+  /// In en, this message translates to:
+  /// **'Result is undefined'**
+  String get errorResultUndefined;
+
+  /// No description provided for @errorOverflow.
+  ///
+  /// In en, this message translates to:
+  /// **'Overflow'**
+  String get errorOverflow;
+
+  /// No description provided for @errorNotEnoughMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough memory'**
+  String get errorNotEnoughMemory;
 }
 
 class _AppLocalizationsDelegate

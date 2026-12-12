@@ -135,6 +135,7 @@ class _ScientificCalculatorPageState extends State<ScientificCalculatorPage> {
                   ).withGridPlacement(columnStart: 0, rowStart: 0),
                   RowResult(
                     result: display,
+                    hasError: hasError,
                     onCopy: _model.copyToClipboard,
                     onPaste: _model.pasteFromClipboard,
                   ).withGridPlacement(columnStart: 0, rowStart: 1),

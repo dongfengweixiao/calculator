@@ -173,17 +173,18 @@ class _NarrowLicensesViewState extends State<_NarrowLicensesView> {
 }
 
 class LicenseStore extends SafeChangeNotifier {
-  final _licenses = <String, List<LicenseEntry>>{};
+  Map<String, List<LicenseEntry>> _licenses = {};
 
   List<String> get packages => _licenses.keys.toList();
-  List<LicenseEntry> licenses(String package) => _licenses[package]!;
+  List<LicenseEntry> licenses(String package) => _licenses[package] ?? const [];
 
   Future<void> load(Stream<LicenseEntry> licenses) async {
-    _licenses.clear();
+    final loaded = <String, List<LicenseEntry>>{};
     await for (final license in licenses) {
       final package = license.packages.first;
-      _licenses.putIfAbsent(package, () => []).add(license);
+      loaded.putIfAbsent(package, () => []).add(license);
     }
+    _licenses = loaded;
     notifyListeners();
   }
 }
@@ -249,14 +250,13 @@ class LicenseText extends StatelessWidget {
       itemCount: paragraphs.length,
       itemBuilder: (context, index) {
         final paragraph = paragraphs[index];
-        final indent = paragraph.indent * 16.0;
+        final isCentered = paragraph.indent == LicenseParagraph.centeredIndent;
+        final indent = isCentered ? 0.0 : paragraph.indent * 16.0;
         return Padding(
           padding: padding + EdgeInsetsDirectional.only(start: indent),
           child: Text(
             paragraph.text,
-            textAlign: paragraph.indent == LicenseParagraph.centeredIndent
-                ? TextAlign.center
-                : TextAlign.left,
+            textAlign: isCentered ? TextAlign.center : TextAlign.left,
           ),
         );
       },

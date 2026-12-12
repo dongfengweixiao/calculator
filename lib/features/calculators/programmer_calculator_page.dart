@@ -105,6 +105,7 @@ class _ProgrammerCalculatorPageState extends State<ProgrammerCalculatorPage> {
                   ).withGridPlacement(columnStart: 0, rowStart: 0),
                   RowResult(
                     result: display,
+                    hasError: hasError,
                     onCopy: _model.copyToClipboard,
                     onPaste: _model.pasteFromClipboard,
                   ).withGridPlacement(columnStart: 0, rowStart: 1),

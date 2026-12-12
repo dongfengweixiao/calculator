@@ -10,7 +10,6 @@ import '../../l10n/l10n.dart';
 import 'calculator_model.dart';
 import 'widgets/calculator_standard_operators.dart';
 import 'widgets/history_memory_panel.dart';
-import 'widgets/row_display_controls.dart';
 import 'widgets/row_expression.dart';
 import 'widgets/row_memory_controls.dart';
 import 'widgets/row_result.dart';
@@ -144,13 +143,11 @@ class _StandardCalculatorPageState extends State<StandardCalculatorPage> {
                         0.px,
                         72.fr,
                         0.px,
-                        0.px,
                         308.fr,
                       ]
                     : [
                         22.fr, // RowExpression
                         72.fr, // RowResult
-                        0.px, // RowDisplayControls (标准模式隐藏)
                         32.fr, // RowMemoryControls
                         308.fr, // CalculatorStandardOperators
                       ],
@@ -163,13 +160,10 @@ class _StandardCalculatorPageState extends State<StandardCalculatorPage> {
                   RowResult(
                     result: display,
                     compact: isAlwaysOnTop,
+                    hasError: hasError,
                     onCopy: _model.copyToClipboard,
                     onPaste: _model.pasteFromClipboard,
                   ).withGridPlacement(columnStart: 0, rowStart: 1),
-                  const RowDisplayControls().withGridPlacement(
-                    columnStart: 0,
-                    rowStart: 2,
-                  ),
                   RowMemoryControls(
                     hasMemory: hasMemory,
                     hasError: hasError,
@@ -180,7 +174,7 @@ class _StandardCalculatorPageState extends State<StandardCalculatorPage> {
                     onMemorySubtract: _model.memorySubtract,
                     onMemoryStore: _model.memoryStore,
                     onMemory: _toggleNarrowMemory,
-                  ).withGridPlacement(columnStart: 0, rowStart: 3),
+                  ).withGridPlacement(columnStart: 0, rowStart: 2),
                   CalculatorStandardOperators(
                     hasError: hasError,
                     hideStandardFunctions: hideStandardFunctions,
@@ -199,7 +193,7 @@ class _StandardCalculatorPageState extends State<StandardCalculatorPage> {
                     onSubtract: _model.subtract,
                     onAdd: _model.add,
                     onEquals: _model.equals,
-                  ).withGridPlacement(columnStart: 0, rowStart: 4),
+                  ).withGridPlacement(columnStart: 0, rowStart: 3),
                 ],
               ),
             ),

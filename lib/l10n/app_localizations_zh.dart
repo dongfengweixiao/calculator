@@ -262,4 +262,19 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get bitTogglingKeypad => '位切换键盘';
+
+  @override
+  String get errorDivideByZero => '除数不能为零';
+
+  @override
+  String get errorInvalidInput => '无效输入';
+
+  @override
+  String get errorResultUndefined => '结果未定义';
+
+  @override
+  String get errorOverflow => '溢出';
+
+  @override
+  String get errorNotEnoughMemory => '内存不足';
 }

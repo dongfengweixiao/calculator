@@ -264,4 +264,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bitTogglingKeypad => 'Bit toggling keypad';
+
+  @override
+  String get errorDivideByZero => 'Cannot divide by zero';
+
+  @override
+  String get errorInvalidInput => 'Invalid input';
+
+  @override
+  String get errorResultUndefined => 'Result is undefined';
+
+  @override
+  String get errorOverflow => 'Overflow';
+
+  @override
+  String get errorNotEnoughMemory => 'Not enough memory';
 }
