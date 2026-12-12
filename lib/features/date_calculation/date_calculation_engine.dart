@@ -97,6 +97,10 @@ class DateCalculationEngine {
   }
 
   /// 在指定日期上添加或减去年、月、日；超出合法范围返回 null
+  ///
+  /// 对标微软计算器 DateCalculator.cs：
+  /// - 加法顺序：年 → 月 → 日
+  /// - 减法顺序：日 → 月 → 年（小单位优先）
   static DateTime? addOrSubtract({
     required DateTime from,
     required bool isAdd,
@@ -104,10 +108,37 @@ class DateCalculationEngine {
     int months = 0,
     int days = 0,
   }) {
-    final sign = isAdd ? 1 : -1;
-    final base = DateTime.utc(from.year, from.month, from.day);
-    final totalMonths = (base.year * 12 + (base.month - 1)) +
-        sign * (years * 12 + months);
+    var current = DateTime.utc(from.year, from.month, from.day);
+
+    if (isAdd) {
+      final afterYm = _shiftYearsMonthsChecked(current, years, months);
+      if (afterYm == null) return null;
+      current = afterYm.add(Duration(days: days));
+    } else {
+      current = current.subtract(Duration(days: days));
+      if (current.year < minYear || current.year > maxYear) return null;
+
+      final afterMonths = _shiftYearsMonthsChecked(current, 0, -months);
+      if (afterMonths == null) return null;
+
+      final afterYears = _shiftYearsMonthsChecked(afterMonths, -years, 0);
+      if (afterYears == null) return null;
+      current = afterYears;
+    }
+
+    if (current.year < minYear || current.year > maxYear) {
+      return null;
+    }
+    return DateTime(current.year, current.month, current.day);
+  }
+
+  static DateTime? _shiftYearsMonthsChecked(
+    DateTime base,
+    int deltaYears,
+    int deltaMonths,
+  ) {
+    final totalMonths =
+        (base.year * 12 + (base.month - 1)) + deltaYears * 12 + deltaMonths;
     if (totalMonths < 0) return null;
 
     final targetYear = totalMonths ~/ 12;
@@ -115,13 +146,6 @@ class DateCalculationEngine {
     if (targetYear < minYear || targetYear > maxYear) return null;
 
     final clampedDay = base.day.clamp(1, daysInMonth(targetYear, targetMonth));
-    final shifted = DateTime.utc(targetYear, targetMonth, clampedDay).add(
-      Duration(days: sign * days),
-    );
-
-    if (shifted.year < minYear || shifted.year > maxYear) {
-      return null;
-    }
-    return DateTime(shifted.year, shifted.month, shifted.day);
+    return DateTime.utc(targetYear, targetMonth, clampedDay);
   }
 }

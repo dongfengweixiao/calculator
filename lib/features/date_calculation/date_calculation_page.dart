@@ -52,7 +52,7 @@ class _DateCalculationPageState extends State<DateCalculationPage> {
     final picked = await showDatePicker(
       context: context,
       initialDate: initialDate,
-      firstDate: DateTime(1900, 1, 1),
+      firstDate: DateTime(DateCalculationEngine.minYear, 1, 1),
       lastDate: DateTime(2550, 12, 31),
     );
     if (picked != null && mounted) {
@@ -79,7 +79,7 @@ class _DateCalculationPageState extends State<DateCalculationPage> {
 
     String fmt(int value, String singular, String plural) {
       final unit = value == 1 ? singular : plural;
-      return isZh ? '$value $unit' : '$value $unit';
+      return isZh ? '$value$unit' : '$value $unit';
     }
 
     if (diff.years > 0) {
@@ -101,8 +101,9 @@ class _DateCalculationPageState extends State<DateCalculationPage> {
 
   String _formatTotalDays(BuildContext context, int totalDays) {
     final l10n = context.l10n;
+    final isZh = Localizations.localeOf(context).languageCode == 'zh';
     final unit = totalDays == 1 ? l10n.unitDaySingular : l10n.unitDayPlural;
-    return '$totalDays $unit';
+    return isZh ? '$totalDays$unit' : '$totalDays $unit';
   }
 
   @override
@@ -396,7 +397,51 @@ class _NumberOffsetDropdown extends StatelessWidget {
   final int value;
   final ValueChanged<int> onChanged;
 
-  static final List<int> _values = List.generate(1000, (i) => i);
+  static const int _maxValue = 999;
+  static const double _itemHeight = 36.0;
+  static const double _menuMaxHeight = 280.0;
+
+  Future<void> _openPicker(BuildContext context) async {
+    final renderBox = context.findRenderObject() as RenderBox?;
+    final overlay =
+        Overlay.of(context).context.findRenderObject() as RenderBox?;
+    if (renderBox == null || overlay == null) return;
+
+    final origin = renderBox.localToGlobal(Offset.zero, ancestor: overlay);
+    final size = renderBox.size;
+    final menuWidth = size.width.clamp(80.0, 160.0);
+    final left = origin.dx.clamp(8.0, overlay.size.width - menuWidth - 8.0);
+    final preferredTop = origin.dy + size.height + 4.0;
+    final top = preferredTop + _menuMaxHeight <= overlay.size.height - 8.0
+        ? preferredTop
+        : (origin.dy - _menuMaxHeight - 4.0).clamp(
+            8.0,
+            (overlay.size.height - _menuMaxHeight - 8.0).clamp(
+              8.0,
+              double.infinity,
+            ),
+          );
+
+    final selected = await showGeneralDialog<int>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: Colors.transparent,
+      transitionDuration: const Duration(milliseconds: 100),
+      pageBuilder: (dialogContext, _, _) => _VirtualizedOffsetMenu(
+        left: left,
+        top: top,
+        width: menuWidth,
+        maxHeight: _menuMaxHeight,
+        itemHeight: _itemHeight,
+        maxValue: _maxValue,
+        initialValue: value,
+      ),
+    );
+    if (selected != null) {
+      onChanged(selected);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -414,32 +459,143 @@ class _NumberOffsetDropdown extends StatelessWidget {
       children: [
         _FieldCaption(label),
         const SizedBox(height: 6),
-        Container(
-          height: 36,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
+        Builder(
+          builder: (anchorContext) => Material(
             color: fillColor,
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: borderColor),
-          ),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<int>(
-              value: value,
-              isExpanded: true,
-              menuMaxHeight: 280,
-              icon: const Icon(CalculatorIcons.downArrow, size: 11),
-              style: TextStyle(
-                fontSize: 14,
-                color: theme.colorScheme.onSurface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(4),
+              side: BorderSide(color: borderColor),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(4),
+              onTap: () => _openPicker(anchorContext),
+              child: Container(
+                height: 36,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '$value',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      CalculatorIcons.downArrow,
+                      size: 11,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ],
+                ),
               ),
-              items: _values
-                  .map(
-                    (n) => DropdownMenuItem<int>(value: n, child: Text('$n')),
-                  )
-                  .toList(),
-              onChanged: (v) {
-                if (v != null) onChanged(v);
-              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _VirtualizedOffsetMenu extends StatefulWidget {
+  const _VirtualizedOffsetMenu({
+    required this.left,
+    required this.top,
+    required this.width,
+    required this.maxHeight,
+    required this.itemHeight,
+    required this.maxValue,
+    required this.initialValue,
+  });
+
+  final double left;
+  final double top;
+  final double width;
+  final double maxHeight;
+  final double itemHeight;
+  final int maxValue;
+  final int initialValue;
+
+  @override
+  State<_VirtualizedOffsetMenu> createState() => _VirtualizedOffsetMenuState();
+}
+
+class _VirtualizedOffsetMenuState extends State<_VirtualizedOffsetMenu> {
+  late final ScrollController _scrollController;
+
+  @override
+  void initState() {
+    super.initState();
+    final initialOffset = (widget.initialValue * widget.itemHeight - 72.0)
+        .clamp(0.0, widget.maxValue * widget.itemHeight);
+    _scrollController = ScrollController(initialScrollOffset: initialOffset);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final bgColor = isDark ? const Color(0xFF2C2C2C) : const Color(0xFFFFFFFF);
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.10)
+        : Colors.black.withValues(alpha: 0.09);
+
+    return Stack(
+      children: [
+        Positioned(
+          left: widget.left,
+          top: widget.top,
+          width: widget.width,
+          height: widget.maxHeight,
+          child: Material(
+            color: bgColor,
+            elevation: 8,
+            shadowColor: Colors.black.withValues(alpha: 0.28),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+              side: BorderSide(color: borderColor),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Scrollbar(
+              controller: _scrollController,
+              thumbVisibility: true,
+              child: ListView.builder(
+                controller: _scrollController,
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                itemCount: widget.maxValue + 1,
+                itemExtent: widget.itemHeight,
+                itemBuilder: (context, index) {
+                  final selected = index == widget.initialValue;
+                  return InkWell(
+                    onTap: () => Navigator.of(context).pop(index),
+                    child: Container(
+                      color: selected
+                          ? theme.colorScheme.primary.withValues(alpha: 0.14)
+                          : Colors.transparent,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '$index',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: selected
+                              ? FontWeight.w600
+                              : FontWeight.normal,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         ),

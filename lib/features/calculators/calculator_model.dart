@@ -7,6 +7,7 @@ import 'package:window_manager/window_manager.dart';
 import '../../app/window_size_to_settings_listener.dart';
 import '../../app_config.dart';
 import '../../core/services/calculator_service.dart';
+import '../../core/services/input/paste_parser.dart';
 import 'angle_mode_types.dart';
 import 'radix_types.dart';
 import 'shift_types.dart';
@@ -186,6 +187,7 @@ class CalculatorModel extends SafeChangeNotifier {
       setAlwaysOnTop(false);
     }
     _currentMode = mode;
+    _isFtoEActive = false;
     _service.setMode(mode);
     _refresh();
   }
@@ -304,11 +306,13 @@ class CalculatorModel extends SafeChangeNotifier {
 
   // 清除
   void clear() {
+    _isFtoEActive = false;
     _service.sendCommand(CMD_CLEAR);
     _refresh();
   }
 
   void clearEntry() {
+    _isFtoEActive = false;
     _service.sendCommand(CMD_CENTR);
     _refresh();
   }
@@ -745,48 +749,20 @@ class CalculatorModel extends SafeChangeNotifier {
     pasteText(raw);
   }
 
-  /// 将文本内容按微软计算器逻辑逐字符输入引擎
-  void pasteText(String text) {
-    final cleaned = text.replaceAll(',', '').replaceAll(' ', '').trim();
-    if (cleaned.isEmpty) return;
+  /// 将文本内容按微软计算器逻辑校验并输入引擎（先清除当前输入，支持科学计数法与进制前缀）
+  bool pasteText(String text) {
+    final commands = PasteParser.parseCalculatorText(
+      text,
+      mode: _currentMode,
+      radix: _selectedRadix,
+    );
+    if (commands == null || commands.isEmpty) return false;
 
-    var isNegative = false;
-    var index = 0;
-    if (cleaned.startsWith('-')) {
-      isNegative = true;
-      index = 1;
-    } else if (cleaned.startsWith('+')) {
-      index = 1;
-    }
-
-    var fedAny = false;
-    for (int i = index; i < cleaned.length; i++) {
-      final ch = cleaned[i].toUpperCase();
-      final code = ch.codeUnitAt(0);
-      if (code >= 48 && code <= 57) {
-        final d = code - 48;
-        if (_currentMode == CalculatorMode.programmer) {
-          if (_selectedRadix == RadixType.bin && d > 1) continue;
-          if (_selectedRadix == RadixType.oct && d > 7) continue;
-        }
-        _service.sendCommand(CMD_0 + d);
-        fedAny = true;
-      } else if (ch == '.' && _currentMode != CalculatorMode.programmer) {
-        _service.sendCommand(CMD_DECIMAL);
-        fedAny = true;
-      } else if (_currentMode == CalculatorMode.programmer &&
-          _selectedRadix == RadixType.hex &&
-          code >= 65 &&
-          code <= 70) {
-        final hexCmds = [CMD_A, CMD_B, CMD_C, CMD_D, CMD_E, CMD_F];
-        _service.sendCommand(hexCmds[code - 65]);
-        fedAny = true;
-      }
-    }
-    if (fedAny && isNegative) {
-      _service.sendCommand(CMD_NEGATE);
+    for (final cmd in commands) {
+      _service.sendCommand(cmd);
     }
     _refresh();
+    return true;
   }
 
   @override
