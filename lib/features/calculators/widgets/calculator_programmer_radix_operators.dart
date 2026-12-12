@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_layout_grid/flutter_layout_grid.dart';
 
-import '../../../core/theme/app_icons.dart';
+import '../../../l10n/l10n.dart';
 import 'shared_buttons.dart';
 import 'hex_digit_pad.dart';
 import 'number_pad.dart';
@@ -76,6 +76,8 @@ class CalculatorProgrammerRadixOperators extends StatefulWidget {
 
   final bool hasEntry;
   final bool hasError;
+  final ShiftType? shiftType;
+  final ValueChanged<ShiftType>? onShiftTypeChanged;
 
   const CalculatorProgrammerRadixOperators({
     super.key,
@@ -115,6 +117,8 @@ class CalculatorProgrammerRadixOperators extends StatefulWidget {
     this.maxDigit = 9,
     this.hasEntry = false,
     this.hasError = false,
+    this.shiftType,
+    this.onShiftTypeChanged,
   });
 
   @override
@@ -124,8 +128,18 @@ class CalculatorProgrammerRadixOperators extends StatefulWidget {
 
 class _CalculatorProgrammerRadixOperatorsState
     extends State<CalculatorProgrammerRadixOperators> {
-  // 位移类型
-  ShiftType _shiftType = ShiftType.arithmetic;
+  // 位移类型（未外部受控时作为本地后备状态）
+  ShiftType _localShiftType = ShiftType.arithmetic;
+
+  ShiftType get _effectiveShiftType => widget.shiftType ?? _localShiftType;
+
+  void _setShiftType(ShiftType type) {
+    if (widget.onShiftTypeChanged != null) {
+      widget.onShiftTypeChanged!(type);
+    } else {
+      setState(() => _localShiftType = type);
+    }
+  }
 
   VoidCallback? _guard(VoidCallback? fn) => widget.hasError ? null : fn;
 
@@ -148,19 +162,11 @@ class _CalculatorProgrammerRadixOperatorsState
             onNand: widget.onNand,
             onNor: widget.onNor,
             onXor: widget.onXor,
-            onArithmeticShift: () {
-              setState(() => _shiftType = ShiftType.arithmetic);
-            },
-            onLogicalShift: () {
-              setState(() => _shiftType = ShiftType.logical);
-            },
-            onRotateCircular: () {
-              setState(() => _shiftType = ShiftType.rotate);
-            },
-            onRotateCarryShift: () {
-              setState(() => _shiftType = ShiftType.rotateCarry);
-            },
-            selectedShiftType: _shiftType,
+            onArithmeticShift: () => _setShiftType(ShiftType.arithmetic),
+            onLogicalShift: () => _setShiftType(ShiftType.logical),
+            onRotateCircular: () => _setShiftType(ShiftType.rotate),
+            onRotateCarryShift: () => _setShiftType(ShiftType.rotateCarry),
+            selectedShiftType: _effectiveShiftType,
           ).withGridPlacement(columnStart: 0, rowStart: 0, columnSpan: 5),
           // Row 1
           _buildLeftShiftButton().withGridPlacement(columnStart: 1, rowStart: 1),
@@ -193,10 +199,10 @@ class _CalculatorProgrammerRadixOperatorsState
             onAdd: _guard(widget.onAdd),
             onEquals: widget.onEquals,
           ).withGridPlacement(columnStart: 4, rowStart: 2, rowSpan: 5),
-          // Row 1~6, Col 0: HexDigitPad
+          // Row 1~6, Col 0: HexDigitPad (错误态下 HEX 模式下 A-F 与 0-9 一样保持可用以恢复输入)
           HexDigitPad(
             onHex: widget.onHex,
-            isEnabled: widget.isHexEnabled && !widget.hasError,
+            isEnabled: widget.isHexEnabled,
           ).withGridPlacement(columnStart: 0, rowStart: 1, rowSpan: 6),
           // Row 3~6, Col 1~3: NumberPad
           NumberPad(
@@ -217,7 +223,7 @@ class _CalculatorProgrammerRadixOperatorsState
 
   // 根据位移类型构建左移按钮
   Widget _buildLeftShiftButton() {
-    switch (_shiftType) {
+    switch (_effectiveShiftType) {
       case ShiftType.arithmetic:
         return LshButton(onPressed: _guard(widget.onLsh));
       case ShiftType.logical:
@@ -231,7 +237,7 @@ class _CalculatorProgrammerRadixOperatorsState
 
   // 根据位移类型构建右移按钮
   Widget _buildRightShiftButton() {
-    switch (_shiftType) {
+    switch (_effectiveShiftType) {
       case ShiftType.arithmetic:
         return RshButton(onPressed: _guard(widget.onRsh));
       case ShiftType.logical:
@@ -251,9 +257,15 @@ class RolButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CalcButton(
-      onPressed: onPressed,
-      child: const Icon(CalculatorIcons.rol, size: 17),
+    return Tooltip(
+      message: '${context.l10n.rotateCircularShift} (RoL)',
+      child: CalcButton(
+        onPressed: onPressed,
+        child: const Text(
+          'RoL',
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+        ),
+      ),
     );
   }
 }
@@ -265,9 +277,15 @@ class RorButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CalcButton(
-      onPressed: onPressed,
-      child: const Icon(CalculatorIcons.ror, size: 17),
+    return Tooltip(
+      message: '${context.l10n.rotateCircularShift} (RoR)',
+      child: CalcButton(
+        onPressed: onPressed,
+        child: const Text(
+          'RoR',
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+        ),
+      ),
     );
   }
 }

@@ -19,6 +19,7 @@ class CalculatorProgrammerBitFlipPanel extends StatelessWidget {
   final WordSize wordSize;
   final String binValue;
   final String? rawBinary64;
+  final bool hasError;
   final ValueChanged<int>? onBitToggled;
 
   const CalculatorProgrammerBitFlipPanel({
@@ -26,6 +27,7 @@ class CalculatorProgrammerBitFlipPanel extends StatelessWidget {
     this.wordSize = WordSize.qword,
     this.binValue = '0',
     this.rawBinary64,
+    this.hasError = false,
     this.onBitToggled,
   });
 
@@ -54,6 +56,9 @@ class CalculatorProgrammerBitFlipPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabledBits = _enabledBitCount(wordSize);
+    final compactBits = (rawBinary64 != null && rawBinary64!.length >= 64)
+        ? rawBinary64!.replaceAll(' ', '')
+        : binValue.replaceAll(' ', '');
 
     return Column(
       children: [
@@ -97,6 +102,7 @@ class CalculatorProgrammerBitFlipPanel extends StatelessWidget {
                       0,
                       col,
                       enabledBits,
+                      compactBits,
                     ).withGridPlacement(columnStart: col, rowStart: 0),
                 // 第2行：文本标签
                 _buildTextLabel(
@@ -126,6 +132,7 @@ class CalculatorProgrammerBitFlipPanel extends StatelessWidget {
                       1,
                       col,
                       enabledBits,
+                      compactBits,
                     ).withGridPlacement(columnStart: col, rowStart: 2),
                 // 第4行：文本标签
                 _buildTextLabel(
@@ -155,6 +162,7 @@ class CalculatorProgrammerBitFlipPanel extends StatelessWidget {
                       2,
                       col,
                       enabledBits,
+                      compactBits,
                     ).withGridPlacement(columnStart: col, rowStart: 4),
                 // 第6行：文本标签
                 _buildTextLabel(
@@ -184,6 +192,7 @@ class CalculatorProgrammerBitFlipPanel extends StatelessWidget {
                       3,
                       col,
                       enabledBits,
+                      compactBits,
                     ).withGridPlacement(columnStart: col, rowStart: 6),
                 // 第8行：文本标签
                 _buildTextLabel(
@@ -231,11 +240,20 @@ class CalculatorProgrammerBitFlipPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildBitButton(int bitRow, int col, int enabledBits) {
+  Widget _buildBitButton(
+    int bitRow,
+    int col,
+    int enabledBits,
+    String compactBits,
+  ) {
     final pos = _positionInRow(col);
     final bitNum = 63 - bitRow * 16 - pos;
-    final isChecked = _isBitSet(bitNum);
-    final isEnabled = bitNum < enabledBits;
+    final idxFromLeft = compactBits.length - 1 - bitNum;
+    final isChecked =
+        idxFromLeft >= 0 &&
+        idxFromLeft < compactBits.length &&
+        compactBits.codeUnitAt(idxFromLeft) == 49; // '1'
+    final isEnabled = !hasError && bitNum < enabledBits;
 
     return BitFlipButton(
       bitNumber: bitNum,
@@ -243,14 +261,6 @@ class CalculatorProgrammerBitFlipPanel extends StatelessWidget {
       isEnabled: isEnabled,
       onPressed: () => onBitToggled?.call(bitNum),
     );
-  }
-
-  bool _isBitSet(int bitNum) {
-    final src = (rawBinary64 != null && rawBinary64!.length >= 64)
-        ? rawBinary64!.replaceAll(' ', '')
-        : binValue.replaceAll(' ', '');
-    final reversed = src.split('').reversed.join('');
-    return bitNum < reversed.length && reversed[bitNum] == '1';
   }
 }
 

@@ -2,15 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../l10n/l10n.dart';
+import '../shift_types.dart';
 import 'shared_buttons.dart';
 
-/// 位移类型
-enum ShiftType {
-  arithmetic, // 算术移位
-  logical, // 逻辑移位
-  rotate, // 旋转循环移位
-  rotateCarry, // 带进位旋转循环移位
-}
+export '../shift_types.dart';
 
 /// 位移弹出面板
 class BitShiftFlyout extends StatefulWidget {
@@ -117,9 +112,12 @@ class LshButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CalcButton(
-      onPressed: onPressed,
-      child: const Icon(CalculatorIcons.rol, size: 17),
+    return Tooltip(
+      message: '${context.l10n.arithmeticShift} (<<)',
+      child: CalcButton(
+        onPressed: onPressed,
+        child: const Icon(CalculatorIcons.rol, size: 17),
+      ),
     );
   }
 }
@@ -132,9 +130,12 @@ class RshButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CalcButton(
-      onPressed: onPressed,
-      child: const Icon(CalculatorIcons.ror, size: 17),
+    return Tooltip(
+      message: '${context.l10n.arithmeticShift} (>>)',
+      child: CalcButton(
+        onPressed: onPressed,
+        child: const Icon(CalculatorIcons.ror, size: 17),
+      ),
     );
   }
 }
@@ -147,9 +148,15 @@ class LshLogicalButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CalcButton(
-      onPressed: onPressed,
-      child: const Icon(CalculatorIcons.rol, size: 17),
+    return Tooltip(
+      message: '${context.l10n.logicalShift} (Lsh)',
+      child: CalcButton(
+        onPressed: onPressed,
+        child: const Text(
+          'Lsh',
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+        ),
+      ),
     );
   }
 }
@@ -162,9 +169,15 @@ class RshLogicalButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CalcButton(
-      onPressed: onPressed,
-      child: const Icon(CalculatorIcons.ror, size: 17),
+    return Tooltip(
+      message: '${context.l10n.logicalShift} (Rsh)',
+      child: CalcButton(
+        onPressed: onPressed,
+        child: const Text(
+          'Rsh',
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+        ),
+      ),
     );
   }
 }
@@ -177,9 +190,15 @@ class RolCarryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CalcButton(
-      onPressed: onPressed,
-      child: const Icon(CalculatorIcons.rol, size: 17),
+    return Tooltip(
+      message: '${context.l10n.rotateCarryShift} (RoLC)',
+      child: CalcButton(
+        onPressed: onPressed,
+        child: const Text(
+          'RoLC',
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+        ),
+      ),
     );
   }
 }
@@ -192,9 +211,15 @@ class RorCarryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CalcButton(
-      onPressed: onPressed,
-      child: const Icon(CalculatorIcons.ror, size: 17),
+    return Tooltip(
+      message: '${context.l10n.rotateCarryShift} (RoRC)',
+      child: CalcButton(
+        onPressed: onPressed,
+        child: const Text(
+          'RoRC',
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+        ),
+      ),
     );
   }
 }

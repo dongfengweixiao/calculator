@@ -28,6 +28,8 @@ class HistoryMemoryPanel extends StatefulWidget {
     required this.onClearAllMemory,
     this.initialTab = HistoryMemoryTab.history,
     this.showTabBar = true,
+    this.hasError = false,
+    this.allowMemoryMath = true,
   });
 
   final List<CalculatorHistoryEntry> historyItems;
@@ -43,6 +45,8 @@ class HistoryMemoryPanel extends StatefulWidget {
   final VoidCallback onClearAllMemory;
   final HistoryMemoryTab initialTab;
   final bool showTabBar;
+  final bool hasError;
+  final bool allowMemoryMath;
 
   @override
   State<HistoryMemoryPanel> createState() => _HistoryMemoryPanelState();
@@ -117,6 +121,8 @@ class _HistoryMemoryPanelState extends State<HistoryMemoryPanel> {
                 )
               : _MemoryListContent(
                   items: widget.memoryItems,
+                  hasError: widget.hasError,
+                  allowMemoryMath: widget.allowMemoryMath,
                   onRecall: widget.onRecallMemory,
                   onAdd: widget.onAddMemory,
                   onSubtract: widget.onSubtractMemory,
@@ -334,6 +340,8 @@ class _HistoryItemTileState extends State<_HistoryItemTile> {
 class _MemoryListContent extends StatelessWidget {
   const _MemoryListContent({
     required this.items,
+    required this.hasError,
+    required this.allowMemoryMath,
     required this.onRecall,
     required this.onAdd,
     required this.onSubtract,
@@ -342,6 +350,8 @@ class _MemoryListContent extends StatelessWidget {
   });
 
   final List<String> items;
+  final bool hasError;
+  final bool allowMemoryMath;
   final ValueChanged<int> onRecall;
   final ValueChanged<int> onAdd;
   final ValueChanged<int> onSubtract;
@@ -376,6 +386,8 @@ class _MemoryListContent extends StatelessWidget {
             itemBuilder: (context, index) {
               return _MemoryItemTile(
                 value: items[index],
+                hasError: hasError,
+                allowMemoryMath: allowMemoryMath,
                 onTap: () => onRecall(index),
                 onClear: () => onClearAt(index),
                 onAdd: () => onAdd(index),
@@ -386,7 +398,7 @@ class _MemoryListContent extends StatelessWidget {
         ),
         _ClearAllFooter(
           tooltip: l10n.clearAllMemory,
-          onPressed: onClearAll,
+          onPressed: hasError ? null : onClearAll,
         ),
       ],
     );
@@ -396,6 +408,8 @@ class _MemoryListContent extends StatelessWidget {
 class _MemoryItemTile extends StatefulWidget {
   const _MemoryItemTile({
     required this.value,
+    required this.hasError,
+    required this.allowMemoryMath,
     required this.onTap,
     required this.onClear,
     required this.onAdd,
@@ -403,6 +417,8 @@ class _MemoryItemTile extends StatefulWidget {
   });
 
   final String value;
+  final bool hasError;
+  final bool allowMemoryMath;
   final VoidCallback onTap;
   final VoidCallback onClear;
   final VoidCallback onAdd;
@@ -426,9 +442,12 @@ class _MemoryItemTileState extends State<_MemoryItemTile> {
       ),
       items: [
         PopupMenuItem(value: 'copy', child: Text(l10n.copy)),
-        const PopupMenuItem(value: 'mc', child: Text('MC')),
-        const PopupMenuItem(value: 'm+', child: Text('M+')),
-        const PopupMenuItem(value: 'm-', child: Text('M-')),
+        if (!widget.hasError)
+          const PopupMenuItem(value: 'mc', child: Text('MC')),
+        if (!widget.hasError && widget.allowMemoryMath)
+          const PopupMenuItem(value: 'm+', child: Text('M+')),
+        if (!widget.hasError && widget.allowMemoryMath)
+          const PopupMenuItem(value: 'm-', child: Text('M-')),
       ],
     );
     switch (choice) {
@@ -463,7 +482,7 @@ class _MemoryItemTileState extends State<_MemoryItemTile> {
             borderRadius: BorderRadius.circular(4),
             child: InkWell(
               borderRadius: BorderRadius.circular(4),
-              onTap: widget.onTap,
+              onTap: widget.hasError ? null : widget.onTap,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
                 child: Column(
@@ -475,16 +494,18 @@ class _MemoryItemTileState extends State<_MemoryItemTile> {
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w600,
-                        color: colorScheme.onSurface,
+                        color: widget.hasError
+                            ? colorScheme.onSurface.withValues(alpha: 0.38)
+                            : colorScheme.onSurface,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     const SizedBox(height: 6),
                     AnimatedOpacity(
                       duration: const Duration(milliseconds: 100),
-                      opacity: _hovered ? 1.0 : 0.0,
+                      opacity: (_hovered && !widget.hasError) ? 1.0 : 0.0,
                       child: IgnorePointer(
-                        ignoring: !_hovered,
+                        ignoring: !_hovered || widget.hasError,
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
@@ -492,16 +513,18 @@ class _MemoryItemTileState extends State<_MemoryItemTile> {
                               label: 'MC',
                               onPressed: widget.onClear,
                             ),
-                            const SizedBox(width: 2),
-                            _MiniMemoryAction(
-                              label: 'M+',
-                              onPressed: widget.onAdd,
-                            ),
-                            const SizedBox(width: 2),
-                            _MiniMemoryAction(
-                              label: 'M-',
-                              onPressed: widget.onSubtract,
-                            ),
+                            if (widget.allowMemoryMath) ...[
+                              const SizedBox(width: 2),
+                              _MiniMemoryAction(
+                                label: 'M+',
+                                onPressed: widget.onAdd,
+                              ),
+                              const SizedBox(width: 2),
+                              _MiniMemoryAction(
+                                label: 'M-',
+                                onPressed: widget.onSubtract,
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -544,7 +567,7 @@ class _ClearAllFooter extends StatelessWidget {
   const _ClearAllFooter({required this.tooltip, required this.onPressed});
 
   final String tooltip;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -585,6 +608,8 @@ class NarrowHistoryMemoryOverlay extends StatelessWidget {
     required this.onSubtractMemory,
     required this.onClearMemoryAt,
     required this.onClearAllMemory,
+    this.hasError = false,
+    this.allowMemoryMath = true,
   });
 
   final HistoryMemoryTab activeTab;
@@ -599,6 +624,8 @@ class NarrowHistoryMemoryOverlay extends StatelessWidget {
   final ValueChanged<int> onSubtractMemory;
   final ValueChanged<int> onClearMemoryAt;
   final VoidCallback onClearAllMemory;
+  final bool hasError;
+  final bool allowMemoryMath;
 
   @override
   Widget build(BuildContext context) {
@@ -637,6 +664,8 @@ class NarrowHistoryMemoryOverlay extends StatelessWidget {
                     showHistoryTab: activeTab == HistoryMemoryTab.history,
                     showTabBar: false,
                     initialTab: activeTab,
+                    hasError: hasError,
+                    allowMemoryMath: allowMemoryMath,
                     onSelectHistory: (idx) {
                       onSelectHistory(idx);
                       onDismiss();
@@ -670,6 +699,8 @@ class CalculatorBodyWithDock extends StatelessWidget {
     required this.model,
     required this.showHistoryTab,
     required this.isDocked,
+    this.hasError = false,
+    this.allowMemoryMath = true,
     this.narrowOverlayTab,
     this.onDismissOverlay,
   });
@@ -678,6 +709,8 @@ class CalculatorBodyWithDock extends StatelessWidget {
   final CalculatorModel model;
   final bool showHistoryTab;
   final bool isDocked;
+  final bool hasError;
+  final bool allowMemoryMath;
   final HistoryMemoryTab? narrowOverlayTab;
   final VoidCallback? onDismissOverlay;
 
@@ -700,6 +733,8 @@ class CalculatorBodyWithDock extends StatelessWidget {
                   historyItems: model.historyItems,
                   memoryItems: model.memoryItems,
                   showHistoryTab: showHistoryTab,
+                  hasError: hasError,
+                  allowMemoryMath: allowMemoryMath,
                   onSelectHistory: model.loadHistoryAt,
                   onRemoveHistory: model.removeHistoryAt,
                   onClearHistory: model.clearHistory,
@@ -719,6 +754,8 @@ class CalculatorBodyWithDock extends StatelessWidget {
               onDismiss: onDismissOverlay!,
               historyItems: model.historyItems,
               memoryItems: model.memoryItems,
+              hasError: hasError,
+              allowMemoryMath: allowMemoryMath,
               onSelectHistory: model.loadHistoryAt,
               onRemoveHistory: model.removeHistoryAt,
               onClearHistory: model.clearHistory,

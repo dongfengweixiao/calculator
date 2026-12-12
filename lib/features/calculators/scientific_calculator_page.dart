@@ -34,6 +34,7 @@ class _ScientificCalculatorPageState extends State<ScientificCalculatorPage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _model.setMode(CalculatorMode.scientific);
       _model.onToggleHistoryPanel = _toggleNarrowHistory;
     });
@@ -89,6 +90,7 @@ class _ScientificCalculatorPageState extends State<ScientificCalculatorPage> {
         model: _model,
         showHistoryTab: true,
         isDocked: isDocked,
+        hasError: hasError,
         narrowOverlayTab: _narrowOverlayTab,
         onDismissOverlay: () => setState(() => _narrowOverlayTab = null),
         mainContent: Column(

@@ -510,7 +510,7 @@ class KeyboardHandler {
       scope: HotKeyScope.inapp,
     )] = () => _calcOnly(() {
       if (_model.currentMode == CalculatorMode.programmer) {
-        _model.lsh();
+        _model.shiftLeft();
       }
     });
 
@@ -521,7 +521,7 @@ class KeyboardHandler {
       scope: HotKeyScope.inapp,
     )] = () => _calcOnly(() {
       if (_model.currentMode == CalculatorMode.programmer) {
-        _model.rsh();
+        _model.shiftRight();
       }
     });
 

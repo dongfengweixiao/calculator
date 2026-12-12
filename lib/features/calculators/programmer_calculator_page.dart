@@ -35,6 +35,7 @@ class _ProgrammerCalculatorPageState extends State<ProgrammerCalculatorPage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _model.setMode(CalculatorMode.programmer);
     });
   }
@@ -64,6 +65,7 @@ class _ProgrammerCalculatorPageState extends State<ProgrammerCalculatorPage> {
     );
     final parenCount = watchPropertyValue((CalculatorModel m) => m.parenCount);
     final wordSize = watchPropertyValue((CalculatorModel m) => m.wordSize);
+    final shiftType = watchPropertyValue((CalculatorModel m) => m.shiftType);
     final hasError = watchPropertyValue((CalculatorModel m) => m.hasError);
     final hasMemory = watchPropertyValue((CalculatorModel m) => m.hasMemory);
     final isInputEmpty = watchPropertyValue(
@@ -78,6 +80,8 @@ class _ProgrammerCalculatorPageState extends State<ProgrammerCalculatorPage> {
         model: _model,
         showHistoryTab: false, // 微软计算器程序员模式右侧仅显示记忆标签页
         isDocked: isDocked,
+        hasError: hasError,
+        allowMemoryMath: false,
         narrowOverlayTab: _narrowOverlayTab,
         onDismissOverlay: () => setState(() => _narrowOverlayTab = null),
         mainContent: Column(
@@ -129,6 +133,8 @@ class _ProgrammerCalculatorPageState extends State<ProgrammerCalculatorPage> {
                           ? CalculatorProgrammerRadixOperators(
                               hasEntry: !isInputEmpty,
                               hasError: hasError,
+                              shiftType: shiftType,
+                              onShiftTypeChanged: _model.setShiftType,
                               onHex: _model.inputHex,
                               isHexEnabled: selectedRadix == RadixType.hex,
                               onDigit: _model.inputDigit,
@@ -169,6 +175,7 @@ class _ProgrammerCalculatorPageState extends State<ProgrammerCalculatorPage> {
                               wordSize: wordSize,
                               binValue: binValue,
                               rawBinary64: rawBinary64,
+                              hasError: hasError,
                               onBitToggled: _model.toggleBit,
                             ))
                       .withGridPlacement(columnStart: 0, rowStart: 4),

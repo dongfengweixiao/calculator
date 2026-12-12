@@ -34,6 +34,7 @@ class _StandardCalculatorPageState extends State<StandardCalculatorPage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _model.setMode(CalculatorMode.standard);
       _model.onToggleHistoryPanel = _toggleNarrowHistory;
     });
@@ -87,6 +88,7 @@ class _StandardCalculatorPageState extends State<StandardCalculatorPage> {
         model: _model,
         showHistoryTab: true,
         isDocked: isDocked,
+        hasError: hasError,
         narrowOverlayTab: isAlwaysOnTop ? null : _narrowOverlayTab,
         onDismissOverlay: () => setState(() => _narrowOverlayTab = null),
         mainContent: Column(

@@ -9,6 +9,7 @@ import '../../app_config.dart';
 import '../../core/services/calculator_service.dart';
 import 'angle_mode_types.dart';
 import 'radix_types.dart';
+import 'shift_types.dart';
 import 'trig_types.dart';
 import 'word_size_types.dart';
 
@@ -78,6 +79,9 @@ class CalculatorModel extends SafeChangeNotifier {
   WordSize _wordSize = WordSize.qword;
   WordSize get wordSize => _wordSize;
 
+  ShiftType _shiftType = ShiftType.arithmetic;
+  ShiftType get shiftType => _shiftType;
+
   int _value = 0;
   int get value => _value;
 
@@ -130,8 +134,9 @@ class CalculatorModel extends SafeChangeNotifier {
       2 => AngleMode.grads,
       _ => AngleMode.degree,
     };
-    // 程序员模式选中 BIN 时，主显示区使用格式化后的二进制字符串
-    if (_currentMode == CalculatorMode.programmer &&
+    // 程序员模式选中 BIN 且非错误状态时，主显示区使用格式化后的二进制字符串
+    if (!_hasError &&
+        _currentMode == CalculatorMode.programmer &&
         _selectedRadix == RadixType.bin) {
       _display = _binValue;
     }
@@ -529,6 +534,40 @@ class CalculatorModel extends SafeChangeNotifier {
     _refresh();
   }
 
+  /// 设置程序员位移类型
+  void setShiftType(ShiftType type) {
+    if (_shiftType == type) return;
+    _shiftType = type;
+    notifyListeners();
+  }
+
+  /// 根据当前位移类型执行左移/循环左移
+  void shiftLeft() {
+    switch (_shiftType) {
+      case ShiftType.arithmetic:
+      case ShiftType.logical:
+        lsh();
+      case ShiftType.rotate:
+        rol();
+      case ShiftType.rotateCarry:
+        rolc();
+    }
+  }
+
+  /// 根据当前位移类型执行右移/循环右移
+  void shiftRight() {
+    switch (_shiftType) {
+      case ShiftType.arithmetic:
+        rsh();
+      case ShiftType.logical:
+        rshl();
+      case ShiftType.rotate:
+        ror();
+      case ShiftType.rotateCarry:
+        rorc();
+    }
+  }
+
   void openParen() {
     _service.sendCommand(CMD_OPENP);
     _refresh();
@@ -618,8 +657,9 @@ class CalculatorModel extends SafeChangeNotifier {
   /// - 整个字符串为 '0' 时不填充
   /// - 其余情况每段不满4位时左侧补0至4位
   static String formatBinary(String binary) {
-    if (binary == '0') return '0';
-    return binary
+    final trimmed = binary.trim();
+    if (trimmed.isEmpty || trimmed == '0') return '0';
+    return trimmed
         .split(' ')
         .map((segment) => segment.padLeft(4, '0'))
         .join(' ');
