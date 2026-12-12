@@ -1,21 +1,24 @@
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter_it/flutter_it.dart';
 import 'package:flutter_layout_grid/flutter_layout_grid.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wincalc_engine/wincalc_engine.dart';
 
 import '../../app/view/create_master_items.dart';
 import '../../common/view/header_bar.dart';
 import '../../core/config/converter_configs.dart';
 import '../../core/services/input/keyboard_handler.dart';
-import '../../core/services/unit_converter_service.dart';
 import '../calculators/widgets/calculator_converter_operators.dart';
+import 'unit_converter_model.dart';
 import 'widgets/converter_display.dart';
 import 'widgets/suggested_units.dart';
 import 'widgets/unit_selector_row.dart';
 
 /// 单位换算页面（模仿微软计算器 UnitConverter.xaml）
 ///
-/// 支持纵屏单列与横屏双列自适应布局、双向切换输入、CE/退格、趣味换算图标及剪贴板/键盘输入。
+/// 支持纵屏单列与横屏双列自适应布局、双向切换输入、CE/退格、趣味换算图标、
+/// 单位选择持久化及剪贴板/键盘输入。
 class UnitConverterPage extends StatefulWidget {
   final UnitConverterConfig config;
   final String type;
@@ -32,19 +35,58 @@ class UnitConverterPage extends StatefulWidget {
 
 class _UnitConverterPageState extends State<UnitConverterPage>
     implements UnitConverterKeyboardDelegate {
-  final _service = UnitConverterService();
+  late UnitConverterModel _model;
 
-  /// 当前选中的是 RowDisplay1（true）还是 RowDisplay2（false）
-  bool _isFromSelected = true;
+  String get _prefsFromKey => 'converter_${widget.type}_unit1';
+  String get _prefsToKey => 'converter_${widget.type}_unit2';
 
-  /// 引擎方向是否已反转（from/to 是否已交换）
-  bool _engineIsReversed = false;
+  UnitConverterModel _createModel() {
+    int? savedUnit1;
+    int? savedUnit2;
+    if (di.isRegistered<SharedPreferences>()) {
+      final sp = di<SharedPreferences>();
+      savedUnit1 = sp.getInt(_prefsFromKey);
+      savedUnit2 = sp.getInt(_prefsToKey);
+    }
+
+    return UnitConverterModel(
+      categoryId: widget.config.categoryId,
+      allowNegative: widget.config.showSignToggle,
+      initialFromUnitId: savedUnit1,
+      initialToUnitId: savedUnit2,
+      onUnitsPersisted: (u1, u2) {
+        if (di.isRegistered<SharedPreferences>()) {
+          final sp = di<SharedPreferences>();
+          sp.setInt(_prefsFromKey, u1);
+          sp.setInt(_prefsToKey, u2);
+        }
+      },
+    );
+  }
 
   @override
   void initState() {
     super.initState();
-    _service.initialize(categoryId: widget.config.categoryId);
+    _model = _createModel();
     KeyboardHandler.activeConverterDelegate = this;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final l10n = WincalcLocalizations.of(context);
+    _model.updateLocale(l10n);
+  }
+
+  @override
+  void didUpdateWidget(covariant UnitConverterPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.config.categoryId != widget.config.categoryId ||
+        oldWidget.type != widget.type) {
+      _model.dispose();
+      _model = _createModel();
+      _model.updateLocale(WincalcLocalizations.of(context));
+    }
   }
 
   @override
@@ -52,53 +94,8 @@ class _UnitConverterPageState extends State<UnitConverterPage>
     if (KeyboardHandler.activeConverterDelegate == this) {
       KeyboardHandler.activeConverterDelegate = null;
     }
-    _service.dispose();
+    _model.dispose();
     super.dispose();
-  }
-
-  /// 将引擎的 from/to 方向同步为当前选中状态
-  void _syncEngine() {
-    final shouldReverse = !_isFromSelected;
-    if (shouldReverse != _engineIsReversed) {
-      _service.switchActive(_service.getFromValue());
-      _engineIsReversed = shouldReverse;
-    }
-  }
-
-  void _handleDigit(int digit) {
-    setState(() {
-      _syncEngine();
-      _service.sendDigit(digit);
-    });
-  }
-
-  void _handleDecimal() {
-    setState(() {
-      _syncEngine();
-      _service.sendDecimal();
-    });
-  }
-
-  void _handleNegate() {
-    if (!widget.config.showSignToggle) return;
-    setState(() {
-      _syncEngine();
-      _service.sendNegate();
-    });
-  }
-
-  void _handleClear() {
-    setState(() {
-      _syncEngine();
-      _service.sendClear();
-    });
-  }
-
-  void _handleBackspace() {
-    setState(() {
-      _syncEngine();
-      _service.sendBackspace();
-    });
   }
 
   Future<void> _copyValue(String val) async {
@@ -109,191 +106,139 @@ class _UnitConverterPageState extends State<UnitConverterPage>
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final raw = data?.text?.trim();
     if (raw == null || raw.isEmpty || !mounted) return;
-    setState(() {
-      _syncEngine();
-      _service.pasteText(raw, allowNegative: widget.config.showSignToggle);
-    });
-  }
-
-  String get _activeDisplayValue {
-    if (_isFromSelected) {
-      return _engineIsReversed
-          ? _service.getToValue()
-          : _service.getFromValue();
-    }
-    return _engineIsReversed
-        ? _service.getFromValue()
-        : _service.getToValue();
+    _model.pasteText(raw);
   }
 
   // UnitConverterKeyboardDelegate 实现
   @override
-  void onConverterDigit(int digit) => _handleDigit(digit);
+  void onConverterDigit(int digit) => _model.inputDigit(digit);
 
   @override
-  void onConverterDecimal() => _handleDecimal();
+  void onConverterDecimal() => _model.inputDecimal();
 
   @override
-  void onConverterNegate() => _handleNegate();
+  void onConverterNegate() => _model.inputNegate();
 
   @override
-  void onConverterClear() => _handleClear();
+  void onConverterClear() => _model.clear();
 
   @override
-  void onConverterBackspace() => _handleBackspace();
+  void onConverterBackspace() => _model.backspace();
 
   @override
-  void onConverterCopy() => _copyValue(_activeDisplayValue);
+  void onConverterCopy() => _copyValue(_model.activeValue);
 
   @override
   void onConverterPaste() => _pasteIntoActive();
 
   @override
   Widget build(BuildContext context) {
-    final l10n = WincalcLocalizations.of(context);
-    _service.setLocale(l10n);
-
-    final category = _service.currentCategory;
-    final units = category?.units ?? [];
-
-    final value1 = _engineIsReversed
-        ? _service.getToValue()
-        : _service.getFromValue();
-    final value2 = _engineIsReversed
-        ? _service.getFromValue()
-        : _service.getToValue();
-
-    final display1 = ConverterDisplay(
-      value: value1,
-      isSelected: _isFromSelected,
-      onTap: () => setState(() => _isFromSelected = true),
-      onCopy: () => _copyValue(value1),
-      onPaste: () {
-        setState(() => _isFromSelected = true);
-        _pasteIntoActive();
-      },
-    );
-
-    final unitRow1 = UnitSelectorRow(
-      selectedUnit: _engineIsReversed ? _service.toUnit : _service.fromUnit,
-      units: units,
-      onUnitChanged: (unit) {
-        setState(() {
-          if (!_engineIsReversed) {
-            _service.setUnits(
-              fromUnitId: unit.id,
-              toUnitId: _service.toUnit?.id ?? unit.id,
-            );
-          } else {
-            _service.setUnits(
-              fromUnitId: _service.fromUnit?.id ?? unit.id,
-              toUnitId: unit.id,
-            );
-          }
-        });
-      },
-    );
-
-    final display2 = ConverterDisplay(
-      value: value2,
-      isSelected: !_isFromSelected,
-      onTap: () => setState(() => _isFromSelected = false),
-      onCopy: () => _copyValue(value2),
-      onPaste: () {
-        setState(() => _isFromSelected = false);
-        _pasteIntoActive();
-      },
-    );
-
-    final unitRow2 = UnitSelectorRow(
-      selectedUnit: _engineIsReversed ? _service.fromUnit : _service.toUnit,
-      units: units,
-      onUnitChanged: (unit) {
-        setState(() {
-          if (!_engineIsReversed) {
-            _service.setUnits(
-              fromUnitId: _service.fromUnit?.id ?? unit.id,
-              toUnitId: unit.id,
-            );
-          } else {
-            _service.setUnits(
-              fromUnitId: unit.id,
-              toUnitId: _service.toUnit?.id ?? unit.id,
-            );
-          }
-        });
-      },
-    );
-
-    final suggested = SuggestedUnits(
-      suggestions: _service.getSuggestedValues(),
-    );
-
-    final keypad = CalculatorConverterOperators(
-      onDigit: _handleDigit,
-      onDecimal: _handleDecimal,
-      onNegate: _handleNegate,
-      onClear: _handleClear,
-      onClearEntry: _handleClear,
-      onBackspace: _handleBackspace,
-      showNegate: widget.config.showSignToggle,
-    );
-
     return Scaffold(
       appBar: HeaderBar(
         adaptive: true,
         title: Text(localizedConverterTitle(context, widget.type)),
       ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final isLandscape =
-              constraints.maxWidth >= constraints.maxHeight &&
-              constraints.maxWidth >= 600;
+      body: ListenableBuilder(
+        listenable: _model,
+        builder: (context, _) {
+          final display1 = ConverterDisplay(
+            value: _model.value1,
+            isSelected: _model.isRow1Selected,
+            onTap: () => _model.selectRow(row1: true),
+            onCopy: () => _copyValue(_model.value1),
+            onPaste: () {
+              _model.selectRow(row1: true);
+              _pasteIntoActive();
+            },
+          );
 
-          if (isLandscape) {
-            return Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const SizedBox(height: 8),
-                      Expanded(flex: 56, child: display1),
-                      Expanded(flex: 32, child: unitRow1),
-                      const SizedBox(height: 8),
-                      Expanded(flex: 56, child: display2),
-                      Expanded(flex: 32, child: unitRow2),
-                      const Spacer(flex: 24),
-                      SizedBox(height: 52, child: suggested),
-                      const SizedBox(height: 8),
-                    ],
-                  ),
-                ),
-                Expanded(child: keypad),
-              ],
-            );
-          }
+          final unitRow1 = UnitSelectorRow(
+            selectedUnit: _model.unit1,
+            units: _model.units,
+            onUnitChanged: _model.setUnit1,
+          );
 
-          return LayoutGrid(
-            columnSizes: [1.fr],
-            rowSizes: [
-              56.fr, // RowDisplay1
-              32.fr, // RowUnit1
-              56.fr, // RowDisplay2
-              32.fr, // RowUnit2
-              48.px, // RowDltrUnits (对标原版 MinHeight="48")
-              272.fr, // RowNumPad
-            ],
-            columnGap: 0,
-            rowGap: 0,
-            children: [
-              display1.withGridPlacement(columnStart: 0, rowStart: 0),
-              unitRow1.withGridPlacement(columnStart: 0, rowStart: 1),
-              display2.withGridPlacement(columnStart: 0, rowStart: 2),
-              unitRow2.withGridPlacement(columnStart: 0, rowStart: 3),
-              suggested.withGridPlacement(columnStart: 0, rowStart: 4),
-              keypad.withGridPlacement(columnStart: 0, rowStart: 5),
-            ],
+          final display2 = ConverterDisplay(
+            value: _model.value2,
+            isSelected: !_model.isRow1Selected,
+            onTap: () => _model.selectRow(row1: false),
+            onCopy: () => _copyValue(_model.value2),
+            onPaste: () {
+              _model.selectRow(row1: false);
+              _pasteIntoActive();
+            },
+          );
+
+          final unitRow2 = UnitSelectorRow(
+            selectedUnit: _model.unit2,
+            units: _model.units,
+            onUnitChanged: _model.setUnit2,
+          );
+
+          final suggested = SuggestedUnits(suggestions: _model.suggestions);
+
+          final keypad = CalculatorConverterOperators(
+            onDigit: _model.inputDigit,
+            onDecimal: _model.inputDecimal,
+            onNegate: _model.inputNegate,
+            onClear: _model.clear,
+            onClearEntry: _model.clear,
+            onBackspace: _model.backspace,
+            showNegate: widget.config.showSignToggle,
+          );
+
+          return LayoutBuilder(
+            builder: (context, constraints) {
+              final isLandscape =
+                  constraints.maxWidth >= constraints.maxHeight &&
+                  constraints.maxWidth >= 600;
+
+              if (isLandscape) {
+                return Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SizedBox(height: 8),
+                          Expanded(flex: 56, child: display1),
+                          Expanded(flex: 32, child: unitRow1),
+                          const SizedBox(height: 8),
+                          Expanded(flex: 56, child: display2),
+                          Expanded(flex: 32, child: unitRow2),
+                          const Spacer(flex: 24),
+                          SizedBox(height: 52, child: suggested),
+                          const SizedBox(height: 8),
+                        ],
+                      ),
+                    ),
+                    Expanded(child: keypad),
+                  ],
+                );
+              }
+
+              return LayoutGrid(
+                columnSizes: [1.fr],
+                rowSizes: [
+                  56.fr, // RowDisplay1
+                  32.fr, // RowUnit1
+                  56.fr, // RowDisplay2
+                  32.fr, // RowUnit2
+                  48.px, // RowDltrUnits (对标原版 MinHeight="48")
+                  272.fr, // RowNumPad
+                ],
+                columnGap: 0,
+                rowGap: 0,
+                children: [
+                  display1.withGridPlacement(columnStart: 0, rowStart: 0),
+                  unitRow1.withGridPlacement(columnStart: 0, rowStart: 1),
+                  display2.withGridPlacement(columnStart: 0, rowStart: 2),
+                  unitRow2.withGridPlacement(columnStart: 0, rowStart: 3),
+                  suggested.withGridPlacement(columnStart: 0, rowStart: 4),
+                  keypad.withGridPlacement(columnStart: 0, rowStart: 5),
+                ],
+              );
+            },
           );
         },
       ),
