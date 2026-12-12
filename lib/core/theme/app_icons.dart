@@ -116,11 +116,11 @@ class CalculatorIcons {
   /// Link
   static const IconData link = IconData(0xE71B, fontFamily: _fontFamily);
 
+  /// Back arrow (0xE72B)
+  static const IconData backArrow = IconData(0xE72B, fontFamily: _fontFamily);
+
   /// Undefined icon 0xE72B
-  static const IconData undefined0xE72B = IconData(
-    0xE72B,
-    fontFamily: _fontFamily,
-  );
+  static const IconData undefined0xE72B = backArrow;
 
   /// Undefined icon 0xE72C
   static const IconData undefined0xE72C = IconData(
@@ -197,17 +197,20 @@ class CalculatorIcons {
     fontFamily: _fontFamily,
   );
 
-  /// Undefined icon 0xEE47
-  static const IconData undefined0xEE47 = IconData(
+  /// Exit Always-on-Top / Back to full view (0xEE47)
+  static const IconData exitAlwaysOnTop = IconData(
     0xEE47,
     fontFamily: _fontFamily,
   );
 
+  /// Undefined icon 0xEE47
+  static const IconData undefined0xEE47 = exitAlwaysOnTop;
+
+  /// Keep on Top / Compact Overlay (0xEE49)
+  static const IconData keepOnTop = IconData(0xEE49, fontFamily: _fontFamily);
+
   /// Undefined icon 0xEE49
-  static const IconData undefined0xEE49 = IconData(
-    0xEE49,
-    fontFamily: _fontFamily,
-  );
+  static const IconData undefined0xEE49 = keepOnTop;
 
   /// Angle converter
   static const IconData angle = IconData(0xF515, fontFamily: _fontFamily);

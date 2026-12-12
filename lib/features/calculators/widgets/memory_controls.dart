@@ -1,17 +1,13 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_layout_grid/flutter_layout_grid.dart';
 
 import '../../../core/theme/app_icons.dart';
+import 'shared_buttons.dart';
 
-/// 内存控件按钮行
+/// 内存控件按钮行（模仿微软计算器 MemoryPanel）
 ///
-/// 使用 flutter_layout_grid 实现 1行×6列:
-/// ```
-///    Col 0     Col 1     Col 2     Col 3     Col 4     Col 5
-///   ┌────────┬────────┬────────┬────────┬────────┬────────┐
-///   │   MC   │   MR   │   M+   │   M-   │   MS   │   M▾   │
-///   └────────┴────────┴────────┴────────┴────────┴────────┘
-/// ```
+/// 窄屏显示 MC / MR / M+ / M- / MS / M▾；
+/// 宽屏停靠历史/记忆面板时隐藏 M▾；
+/// 记忆为空时自动禁用 MC / MR / M▾，报错时禁用全部记忆按钮。
 class MemoryControls extends StatelessWidget {
   final VoidCallback? onMemoryClear;
   final VoidCallback? onMemoryRecall;
@@ -19,6 +15,9 @@ class MemoryControls extends StatelessWidget {
   final VoidCallback? onMemorySubtract;
   final VoidCallback? onMemoryStore;
   final VoidCallback? onMemory;
+  final bool hasMemory;
+  final bool hasError;
+  final bool showMemoryPanelButton;
 
   const MemoryControls({
     super.key,
@@ -28,35 +27,76 @@ class MemoryControls extends StatelessWidget {
     this.onMemorySubtract,
     this.onMemoryStore,
     this.onMemory,
+    this.hasMemory = false,
+    this.hasError = false,
+    this.showMemoryPanelButton = true,
   });
 
   @override
   Widget build(BuildContext context) {
-    return LayoutGrid(
-      columnSizes: [1.fr, 1.fr, 1.fr, 1.fr, 1.fr, 1.fr],
-      rowSizes: [1.fr],
-      columnGap: 4,
-      rowGap: 0,
-      children: [
-        ClearMemoryButton(
-          onPressed: onMemoryClear,
-        ).withGridPlacement(columnStart: 0, rowStart: 0),
-        MemRecallButton(
-          onPressed: onMemoryRecall,
-        ).withGridPlacement(columnStart: 1, rowStart: 0),
-        MemPlusButton(
-          onPressed: onMemoryAdd,
-        ).withGridPlacement(columnStart: 2, rowStart: 0),
-        MemMinusButton(
-          onPressed: onMemorySubtract,
-        ).withGridPlacement(columnStart: 3, rowStart: 0),
-        MemButton(
-          onPressed: onMemoryStore,
-        ).withGridPlacement(columnStart: 4, rowStart: 0),
-        MemoryButton(
-          onPressed: onMemory,
-        ).withGridPlacement(columnStart: 5, rowStart: 0),
-      ],
+    final canRecallOrClear = hasMemory && !hasError;
+    final canStoreOrMutate = !hasError;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          const maxSlotWidth = 80.0;
+          final count = showMemoryPanelButton ? 6 : 5;
+          final slotWidth = (constraints.maxWidth / count).clamp(
+            0.0,
+            maxSlotWidth,
+          );
+          final hasExtraSpace = constraints.maxWidth > count * maxSlotWidth;
+
+          Widget buildSlot(Widget child) => SizedBox(
+            width: slotWidth,
+            height: double.infinity,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 1),
+              child: child,
+            ),
+          );
+
+          return Row(
+            children: [
+              buildSlot(
+                ClearMemoryButton(
+                  onPressed: canRecallOrClear ? onMemoryClear : null,
+                ),
+              ),
+              buildSlot(
+                MemRecallButton(
+                  onPressed: canRecallOrClear ? onMemoryRecall : null,
+                ),
+              ),
+              buildSlot(
+                MemPlusButton(
+                  onPressed: canStoreOrMutate ? onMemoryAdd : null,
+                ),
+              ),
+              buildSlot(
+                MemMinusButton(
+                  onPressed: canStoreOrMutate ? onMemorySubtract : null,
+                ),
+              ),
+              buildSlot(
+                MemButton(
+                  onPressed: canStoreOrMutate ? onMemoryStore : null,
+                ),
+              ),
+              if (showMemoryPanelButton) ...[
+                if (hasExtraSpace) const Spacer(),
+                buildSlot(
+                  MemoryButton(
+                    onPressed: canRecallOrClear ? onMemory : null,
+                  ),
+                ),
+              ],
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -69,19 +109,11 @@ class ClearMemoryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return SizedBox.expand(
       child: TextButton(
         onPressed: onPressed,
-        style: TextButton.styleFrom(
-          padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-        ),
-        child: Icon(
-          CalculatorIcons.memoryClear,
-          size: 16,
-          color: colorScheme.onSurfaceVariant,
-        ),
+        style: CalcButtonStyles.subtle(context),
+        child: const Icon(CalculatorIcons.memoryClear, size: 14),
       ),
     );
   }
@@ -95,19 +127,11 @@ class MemRecallButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return SizedBox.expand(
       child: TextButton(
         onPressed: onPressed,
-        style: TextButton.styleFrom(
-          padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-        ),
-        child: Icon(
-          CalculatorIcons.memoryRecall,
-          size: 16,
-          color: colorScheme.onSurfaceVariant,
-        ),
+        style: CalcButtonStyles.subtle(context),
+        child: const Icon(CalculatorIcons.memoryRecall, size: 14),
       ),
     );
   }
@@ -121,19 +145,11 @@ class MemPlusButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return SizedBox.expand(
       child: TextButton(
         onPressed: onPressed,
-        style: TextButton.styleFrom(
-          padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-        ),
-        child: Icon(
-          CalculatorIcons.memoryAdd,
-          size: 16,
-          color: colorScheme.onSurfaceVariant,
-        ),
+        style: CalcButtonStyles.subtle(context),
+        child: const Icon(CalculatorIcons.memoryAdd, size: 14),
       ),
     );
   }
@@ -147,19 +163,11 @@ class MemMinusButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return SizedBox.expand(
       child: TextButton(
         onPressed: onPressed,
-        style: TextButton.styleFrom(
-          padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-        ),
-        child: Icon(
-          CalculatorIcons.memorySubtract,
-          size: 16,
-          color: colorScheme.onSurfaceVariant,
-        ),
+        style: CalcButtonStyles.subtle(context),
+        child: const Icon(CalculatorIcons.memorySubtract, size: 14),
       ),
     );
   }
@@ -173,19 +181,11 @@ class MemButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return SizedBox.expand(
       child: TextButton(
         onPressed: onPressed,
-        style: TextButton.styleFrom(
-          padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-        ),
-        child: Icon(
-          CalculatorIcons.memoryStore,
-          size: 16,
-          color: colorScheme.onSurfaceVariant,
-        ),
+        style: CalcButtonStyles.subtle(context),
+        child: const Icon(CalculatorIcons.memoryStore, size: 14),
       ),
     );
   }
@@ -199,19 +199,11 @@ class MemoryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return SizedBox.expand(
       child: TextButton(
         onPressed: onPressed,
-        style: TextButton.styleFrom(
-          padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-        ),
-        child: Icon(
-          CalculatorIcons.showMemoryPanel,
-          size: 16,
-          color: colorScheme.onSurfaceVariant,
-        ),
+        style: CalcButtonStyles.subtle(context),
+        child: const Icon(CalculatorIcons.showMemoryPanel, size: 14),
       ),
     );
   }

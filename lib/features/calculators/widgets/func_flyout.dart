@@ -41,8 +41,8 @@ class FuncFlyout extends StatelessWidget {
       child: LayoutGrid(
         columnSizes: [1.fr, 1.fr, 1.fr],
         rowSizes: [1.fr, 1.fr],
-        columnGap: 4,
-        rowGap: 4,
+        columnGap: 2,
+        rowGap: 2,
         children: [
           AbsFlyoutButton(
             onPressed: onAbs,
@@ -76,11 +76,10 @@ class AbsFlyoutButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return CalcButton(
       onPressed: onPressed,
-      backgroundColor: colorScheme.surfaceContainerLow,
-      child: const Icon(CalculatorIcons.absoluteValue, size: 20),
+      variant: CalcButtonVariant.number,
+      child: const Icon(CalculatorIcons.absoluteValue, size: 17),
     );
   }
 }
@@ -93,11 +92,10 @@ class FloorButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return CalcButton(
       onPressed: onPressed,
-      backgroundColor: colorScheme.surfaceContainerLow,
-      child: const Icon(CalculatorIcons.floor, size: 20),
+      variant: CalcButtonVariant.number,
+      child: const Icon(CalculatorIcons.floor, size: 17),
     );
   }
 }
@@ -110,11 +108,10 @@ class CeilButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return CalcButton(
       onPressed: onPressed,
-      backgroundColor: colorScheme.surfaceContainerLow,
-      child: const Icon(CalculatorIcons.ceiling, size: 20),
+      variant: CalcButtonVariant.number,
+      child: const Icon(CalculatorIcons.ceiling, size: 17),
     );
   }
 }
@@ -127,11 +124,10 @@ class RandButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return CalcButton(
       onPressed: onPressed,
-      backgroundColor: colorScheme.surfaceContainerLow,
-      child: const Text('Rand', style: TextStyle(fontSize: 14)),
+      variant: CalcButtonVariant.number,
+      child: const Text('rand', style: TextStyle(fontSize: 13)),
     );
   }
 }
@@ -144,11 +140,10 @@ class DmsButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return CalcButton(
       onPressed: onPressed,
-      backgroundColor: colorScheme.surfaceContainerLow,
-      child: const Icon(CalculatorIcons.dms, size: 20),
+      variant: CalcButtonVariant.number,
+      child: const Icon(CalculatorIcons.dms, size: 17),
     );
   }
 }
@@ -161,11 +156,10 @@ class DegreesButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return CalcButton(
       onPressed: onPressed,
-      backgroundColor: colorScheme.surfaceContainerLow,
-      child: const Icon(CalculatorIcons.degrees, size: 20),
+      variant: CalcButtonVariant.number,
+      child: const Icon(CalculatorIcons.degrees, size: 17),
     );
   }
 }

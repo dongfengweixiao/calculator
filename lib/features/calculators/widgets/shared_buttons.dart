@@ -7,19 +7,189 @@ import '../../../core/theme/app_icons.dart';
 ///
 /// 包含在多个计算器页面中重复使用的按钮组件
 
+/// Windows 11 Fluent 计算器按钮样式类型
+enum CalcButtonVariant {
+  /// 运算符/功能按钮 (浅色: #F9F9F9, 深色: #323232)
+  operator,
+
+  /// 数字键盘/十六进制/弹出菜单按钮 (浅色: #FFFFFF, 深色: #3B3B3B)
+  number,
+
+  /// 强调按钮 (= / 激活的 2nd / Hyp)
+  accent,
+}
+
+/// 统一的 Windows 11 Fluent 按钮样式工具
+class CalcButtonStyles {
+  CalcButtonStyles._();
+
+  static ButtonStyle of(
+    BuildContext context, {
+    CalcButtonVariant variant = CalcButtonVariant.operator,
+    Color? backgroundColor,
+    Color? foregroundColor,
+  }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
+    Color resolveBg(Set<WidgetState> states) {
+      final isDisabled = states.contains(WidgetState.disabled);
+      final isPressed = states.contains(WidgetState.pressed);
+      final isHovered = states.contains(WidgetState.hovered);
+
+      if (variant == CalcButtonVariant.accent) {
+        final base = backgroundColor ?? colorScheme.primary;
+        if (isDisabled) return base.withValues(alpha: 0.45);
+        if (isPressed) return base.withValues(alpha: 0.80);
+        if (isHovered) return base.withValues(alpha: 0.90);
+        return base;
+      }
+
+      if (backgroundColor != null) {
+        if (isDisabled) return backgroundColor.withValues(alpha: 0.45);
+        if (isPressed) {
+          return Color.alphaBlend(
+            (isDark ? Colors.black : Colors.black).withValues(alpha: 0.08),
+            backgroundColor,
+          );
+        }
+        if (isHovered) {
+          return Color.alphaBlend(
+            (isDark ? Colors.white : Colors.black).withValues(alpha: 0.04),
+            backgroundColor,
+          );
+        }
+        return backgroundColor;
+      }
+
+      if (variant == CalcButtonVariant.number) {
+        if (isDark) {
+          if (isDisabled) return const Color(0xFF282828);
+          if (isPressed) return const Color(0xFF2A2A2A);
+          if (isHovered) return const Color(0xFF323232);
+          return const Color(0xFF3B3B3B);
+        } else {
+          if (isDisabled) return const Color(0xFFF6F6F6);
+          if (isPressed) return const Color(0xFFF5F5F5);
+          if (isHovered) return const Color(0xFFFCFCFC);
+          return const Color(0xFFFFFFFF);
+        }
+      }
+
+      // operator / function button
+      if (isDark) {
+        if (isDisabled) return const Color(0xFF282828);
+        if (isPressed) return const Color(0xFF2D2D2D);
+        if (isHovered) return const Color(0xFF3B3B3B);
+        return const Color(0xFF323232);
+      } else {
+        if (isDisabled) return const Color(0xFFF5F5F5);
+        if (isPressed) return const Color(0xFFEDEDED);
+        if (isHovered) return const Color(0xFFF4F4F4);
+        return const Color(0xFFF9F9F9);
+      }
+    }
+
+    Color resolveFg(Set<WidgetState> states) {
+      final isDisabled = states.contains(WidgetState.disabled);
+      final isPressed = states.contains(WidgetState.pressed);
+      if (variant == CalcButtonVariant.accent) {
+        final fg = foregroundColor ?? colorScheme.onPrimary;
+        if (isDisabled) return fg.withValues(alpha: 0.5);
+        if (isPressed) return fg.withValues(alpha: 0.85);
+        return fg;
+      }
+      final fg = foregroundColor ?? colorScheme.onSurface;
+      if (isDisabled) return fg.withValues(alpha: 0.36);
+      if (isPressed) return fg.withValues(alpha: 0.72);
+      return fg;
+    }
+
+    BorderSide resolveSide(Set<WidgetState> states) {
+      if (variant == CalcButtonVariant.accent) {
+        return BorderSide.none;
+      }
+      final borderColor = isDark
+          ? Colors.white.withValues(alpha: 0.065)
+          : Colors.black.withValues(alpha: 0.08);
+      return BorderSide(color: borderColor, width: 0.8);
+    }
+
+    return ButtonStyle(
+      animationDuration: const Duration(milliseconds: 83),
+      elevation: const WidgetStatePropertyAll(0),
+      shadowColor: const WidgetStatePropertyAll(Colors.transparent),
+      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+      padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+      minimumSize: const WidgetStatePropertyAll(Size.zero),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      shape: WidgetStateProperty.resolveWith(
+        (states) => RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(4),
+          side: resolveSide(states),
+        ),
+      ),
+      backgroundColor: WidgetStateProperty.resolveWith(resolveBg),
+      foregroundColor: WidgetStateProperty.resolveWith(resolveFg),
+    );
+  }
+
+  /// Subtle toolbar/memory/header button style matching WinUI SubtleButtonStyle
+  static ButtonStyle subtle(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
+    return ButtonStyle(
+      animationDuration: const Duration(milliseconds: 83),
+      elevation: const WidgetStatePropertyAll(0),
+      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+      padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+      minimumSize: const WidgetStatePropertyAll(Size.zero),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      ),
+      backgroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) return Colors.transparent;
+        if (states.contains(WidgetState.pressed)) {
+          return isDark
+              ? Colors.white.withValues(alpha: 0.04)
+              : Colors.black.withValues(alpha: 0.03);
+        }
+        if (states.contains(WidgetState.hovered)) {
+          return isDark
+              ? Colors.white.withValues(alpha: 0.06)
+              : Colors.black.withValues(alpha: 0.04);
+        }
+        return Colors.transparent;
+      }),
+      foregroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) {
+          return colorScheme.onSurface.withValues(alpha: 0.36);
+        }
+        return colorScheme.onSurface;
+      }),
+    );
+  }
+}
+
 /// 计算器通用按钮
 ///
-/// 默认使用 [ColorScheme.surfaceContainerHigh] 作为背景色（函数/运算符按钮）。
-/// 数字键盘按钮可通过 [backgroundColor] 覆盖为 [ColorScheme.surfaceContainerLow]。
+/// 默认使用 [CalcButtonVariant.operator]（函数/运算符按钮）。
+/// 数字键盘按钮可通过 [variant] 设为 [CalcButtonVariant.number]。
 class CalcButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final Widget child;
+  final CalcButtonVariant variant;
   final Color? backgroundColor;
   final Color? foregroundColor;
 
   const CalcButton({
     super.key,
     this.onPressed,
+    this.variant = CalcButtonVariant.operator,
     this.backgroundColor,
     this.foregroundColor,
     required this.child,
@@ -27,15 +197,14 @@ class CalcButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return SizedBox.expand(
       child: FilledButton(
         onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-          backgroundColor: backgroundColor ?? colorScheme.surfaceContainerHigh,
-          foregroundColor: foregroundColor ?? colorScheme.onSurface,
+        style: CalcButtonStyles.of(
+          context,
+          variant: variant,
+          backgroundColor: backgroundColor,
+          foregroundColor: foregroundColor,
         ),
         child: child,
       ),
@@ -53,7 +222,7 @@ class PercentButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
-      child: const Icon(CalculatorIcons.percent, size: 20),
+      child: const Icon(CalculatorIcons.percent, size: 16),
     );
   }
 }
@@ -67,15 +236,23 @@ class OpenParenthesisButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final fg = IconTheme.of(context).color;
     return CalcButton(
       onPressed: onPressed,
       child: count == 0
-          ? const Text('(', style: TextStyle(fontSize: 18))
+          ? const Text('(', style: TextStyle(fontSize: 16))
           : EasyRichText(
               '($count',
-              defaultStyle: const TextStyle(fontSize: 18),
+              defaultStyle: TextStyle(fontSize: 16, color: fg),
               patternList: [
-                EasyRichTextPattern(targetString: '$count', subScript: true),
+                EasyRichTextPattern(
+                  targetString: '$count',
+                  subScript: true,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
             ),
     );
@@ -92,7 +269,7 @@ class CloseParenthesisButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
-      child: const Text(')', style: TextStyle(fontSize: 18)),
+      child: const Text(')', style: TextStyle(fontSize: 16)),
     );
   }
 }
@@ -120,20 +297,18 @@ class BitFlipButton extends StatelessWidget {
     return SizedBox.expand(
       child: TextButton(
         onPressed: isEnabled ? onPressed : null,
-        style: TextButton.styleFrom(
-          padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          minimumSize: Size.zero,
-          alignment: Alignment.center,
-        ),
+        style: CalcButtonStyles.subtle(context),
         child: Text(
           isChecked ? '1' : '0',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 18,
-            color: isChecked
+            fontWeight: FontWeight.w600,
+            color: !isEnabled
+                ? colorScheme.onSurface.withValues(alpha: 0.28)
+                : isChecked
                 ? colorScheme.primary
-                : colorScheme.onSurfaceVariant.withAlpha(isEnabled ? 255 : 96),
+                : colorScheme.onSurface,
           ),
         ),
       ),
@@ -151,7 +326,7 @@ class InvertButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
-      child: const Icon(CalculatorIcons.reciprocal, size: 20),
+      child: const Icon(CalculatorIcons.reciprocal, size: 17),
     );
   }
 }
@@ -166,7 +341,7 @@ class XPower2Button extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
-      child: const Icon(CalculatorIcons.square, size: 20),
+      child: const Icon(CalculatorIcons.square, size: 17),
     );
   }
 }
@@ -181,7 +356,7 @@ class SquareRootButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
-      child: const Icon(CalculatorIcons.squareRoot, size: 20),
+      child: const Icon(CalculatorIcons.squareRoot, size: 17),
     );
   }
 }
@@ -199,17 +374,13 @@ class FullKeypadButton extends StatelessWidget {
     return SizedBox.expand(
       child: TextButton(
         onPressed: onPressed,
-        style: TextButton.styleFrom(
-          padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          minimumSize: Size.zero,
-        ),
+        style: CalcButtonStyles.subtle(context),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
               CalculatorIcons.fullKeypad,
-              size: 20,
+              size: 18,
               color: isSelected
                   ? colorScheme.primary
                   : colorScheme.onSurfaceVariant,
@@ -217,7 +388,7 @@ class FullKeypadButton extends StatelessWidget {
             Container(
               height: 3,
               width: 16,
-              margin: const EdgeInsets.only(top: 2),
+              margin: const EdgeInsets.only(top: 3),
               decoration: BoxDecoration(
                 color: isSelected ? colorScheme.primary : Colors.transparent,
                 borderRadius: BorderRadius.circular(1.5),
@@ -238,19 +409,11 @@ class MemStoreButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return SizedBox.expand(
       child: TextButton(
         onPressed: onPressed,
-        style: TextButton.styleFrom(
-          padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-        ),
-        child: Icon(
-          CalculatorIcons.memoryStore,
-          size: 16,
-          color: colorScheme.onSurfaceVariant,
-        ),
+        style: CalcButtonStyles.subtle(context),
+        child: const Icon(CalculatorIcons.memoryStore, size: 14),
       ),
     );
   }
@@ -264,19 +427,11 @@ class MemoryPanelButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return SizedBox.expand(
       child: TextButton(
         onPressed: onPressed,
-        style: TextButton.styleFrom(
-          padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-        ),
-        child: Icon(
-          CalculatorIcons.showMemoryPanel,
-          size: 16,
-          color: colorScheme.onSurfaceVariant,
-        ),
+        style: CalcButtonStyles.subtle(context),
+        child: const Icon(CalculatorIcons.showMemoryPanel, size: 14),
       ),
     );
   }
@@ -301,17 +456,13 @@ class BitFlipModeButton extends StatelessWidget {
     return SizedBox.expand(
       child: TextButton(
         onPressed: onPressed,
-        style: TextButton.styleFrom(
-          padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          minimumSize: Size.zero,
-        ),
+        style: CalcButtonStyles.subtle(context),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
               CalculatorIcons.bitFlip,
-              size: 20,
+              size: 18,
               color: isSelected
                   ? colorScheme.primary
                   : colorScheme.onSurfaceVariant,
@@ -319,7 +470,7 @@ class BitFlipModeButton extends StatelessWidget {
             Container(
               height: 3,
               width: 16,
-              margin: const EdgeInsets.only(top: 2),
+              margin: const EdgeInsets.only(top: 3),
               decoration: BoxDecoration(
                 color: isSelected ? colorScheme.primary : Colors.transparent,
                 borderRadius: BorderRadius.circular(1.5),

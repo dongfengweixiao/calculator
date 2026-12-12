@@ -226,6 +226,384 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copyright by Dee HY - all rights reserved.'**
   String get copyrightNotice;
+
+  /// No description provided for @appTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculator'**
+  String get appTitle;
+
+  /// No description provided for @calculatorCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculator'**
+  String get calculatorCategory;
+
+  /// No description provided for @converterCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Converter'**
+  String get converterCategory;
+
+  /// No description provided for @standardMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get standardMode;
+
+  /// No description provided for @scientificMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Scientific'**
+  String get scientificMode;
+
+  /// No description provided for @programmerMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Programmer'**
+  String get programmerMode;
+
+  /// No description provided for @dateCalculationMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Date calculation'**
+  String get dateCalculationMode;
+
+  /// No description provided for @volumeConverter.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get volumeConverter;
+
+  /// No description provided for @lengthConverter.
+  ///
+  /// In en, this message translates to:
+  /// **'Length'**
+  String get lengthConverter;
+
+  /// No description provided for @weightConverter.
+  ///
+  /// In en, this message translates to:
+  /// **'Weight and mass'**
+  String get weightConverter;
+
+  /// No description provided for @temperatureConverter.
+  ///
+  /// In en, this message translates to:
+  /// **'Temperature'**
+  String get temperatureConverter;
+
+  /// No description provided for @energyConverter.
+  ///
+  /// In en, this message translates to:
+  /// **'Energy'**
+  String get energyConverter;
+
+  /// No description provided for @areaConverter.
+  ///
+  /// In en, this message translates to:
+  /// **'Area'**
+  String get areaConverter;
+
+  /// No description provided for @speedConverter.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get speedConverter;
+
+  /// No description provided for @timeConverter.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get timeConverter;
+
+  /// No description provided for @powerConverter.
+  ///
+  /// In en, this message translates to:
+  /// **'Power'**
+  String get powerConverter;
+
+  /// No description provided for @dataConverter.
+  ///
+  /// In en, this message translates to:
+  /// **'Data'**
+  String get dataConverter;
+
+  /// No description provided for @pressureConverter.
+  ///
+  /// In en, this message translates to:
+  /// **'Pressure'**
+  String get pressureConverter;
+
+  /// No description provided for @angleConverter.
+  ///
+  /// In en, this message translates to:
+  /// **'Angle'**
+  String get angleConverter;
+
+  /// No description provided for @historyTab.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get historyTab;
+
+  /// No description provided for @memoryTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get memoryTab;
+
+  /// No description provided for @noHistoryYet.
+  ///
+  /// In en, this message translates to:
+  /// **'There\'s no history yet.'**
+  String get noHistoryYet;
+
+  /// No description provided for @nothingInMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'There\'s nothing saved in memory.'**
+  String get nothingInMemory;
+
+  /// No description provided for @clearAllHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all history'**
+  String get clearAllHistory;
+
+  /// No description provided for @clearAllMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all memory'**
+  String get clearAllMemory;
+
+  /// No description provided for @copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get copy;
+
+  /// No description provided for @paste.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste'**
+  String get paste;
+
+  /// No description provided for @delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get delete;
+
+  /// No description provided for @keepOnTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep on top'**
+  String get keepOnTop;
+
+  /// No description provided for @backToFullView.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to full view'**
+  String get backToFullView;
+
+  /// No description provided for @openNavigation.
+  ///
+  /// In en, this message translates to:
+  /// **'Open navigation'**
+  String get openNavigation;
+
+  /// No description provided for @trigonometry.
+  ///
+  /// In en, this message translates to:
+  /// **'Trigonometry'**
+  String get trigonometry;
+
+  /// No description provided for @function.
+  ///
+  /// In en, this message translates to:
+  /// **'Function'**
+  String get function;
+
+  /// No description provided for @bitwise.
+  ///
+  /// In en, this message translates to:
+  /// **'Bitwise'**
+  String get bitwise;
+
+  /// No description provided for @bitShift.
+  ///
+  /// In en, this message translates to:
+  /// **'Bit shift'**
+  String get bitShift;
+
+  /// No description provided for @arithmeticShift.
+  ///
+  /// In en, this message translates to:
+  /// **'Arithmetic shift'**
+  String get arithmeticShift;
+
+  /// No description provided for @logicalShift.
+  ///
+  /// In en, this message translates to:
+  /// **'Logical shift'**
+  String get logicalShift;
+
+  /// No description provided for @rotateCircularShift.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate circular shift'**
+  String get rotateCircularShift;
+
+  /// No description provided for @rotateCarryShift.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate through carry circular shift'**
+  String get rotateCarryShift;
+
+  /// No description provided for @aboutEqualTo.
+  ///
+  /// In en, this message translates to:
+  /// **'About equal to'**
+  String get aboutEqualTo;
+
+  /// No description provided for @differenceBetweenDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Difference between dates'**
+  String get differenceBetweenDates;
+
+  /// No description provided for @addOrSubtractDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Add or subtract days'**
+  String get addOrSubtractDays;
+
+  /// No description provided for @fromDate.
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get fromDate;
+
+  /// No description provided for @toDate.
+  ///
+  /// In en, this message translates to:
+  /// **'To'**
+  String get toDate;
+
+  /// No description provided for @difference.
+  ///
+  /// In en, this message translates to:
+  /// **'Difference'**
+  String get difference;
+
+  /// No description provided for @sameDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Same dates'**
+  String get sameDates;
+
+  /// No description provided for @add.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get add;
+
+  /// No description provided for @subtract.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtract'**
+  String get subtract;
+
+  /// No description provided for @years.
+  ///
+  /// In en, this message translates to:
+  /// **'Years'**
+  String get years;
+
+  /// No description provided for @months.
+  ///
+  /// In en, this message translates to:
+  /// **'Months'**
+  String get months;
+
+  /// No description provided for @days.
+  ///
+  /// In en, this message translates to:
+  /// **'Days'**
+  String get days;
+
+  /// No description provided for @dateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get dateLabel;
+
+  /// No description provided for @dateOutOfBounds.
+  ///
+  /// In en, this message translates to:
+  /// **'Date out of range'**
+  String get dateOutOfBounds;
+
+  /// No description provided for @unitYearSingular.
+  ///
+  /// In en, this message translates to:
+  /// **'year'**
+  String get unitYearSingular;
+
+  /// No description provided for @unitYearPlural.
+  ///
+  /// In en, this message translates to:
+  /// **'years'**
+  String get unitYearPlural;
+
+  /// No description provided for @unitMonthSingular.
+  ///
+  /// In en, this message translates to:
+  /// **'month'**
+  String get unitMonthSingular;
+
+  /// No description provided for @unitMonthPlural.
+  ///
+  /// In en, this message translates to:
+  /// **'months'**
+  String get unitMonthPlural;
+
+  /// No description provided for @unitWeekSingular.
+  ///
+  /// In en, this message translates to:
+  /// **'week'**
+  String get unitWeekSingular;
+
+  /// No description provided for @unitWeekPlural.
+  ///
+  /// In en, this message translates to:
+  /// **'weeks'**
+  String get unitWeekPlural;
+
+  /// No description provided for @unitDaySingular.
+  ///
+  /// In en, this message translates to:
+  /// **'day'**
+  String get unitDaySingular;
+
+  /// No description provided for @unitDayPlural.
+  ///
+  /// In en, this message translates to:
+  /// **'days'**
+  String get unitDayPlural;
+
+  /// No description provided for @fullKeypad.
+  ///
+  /// In en, this message translates to:
+  /// **'Full keypad'**
+  String get fullKeypad;
+
+  /// No description provided for @bitTogglingKeypad.
+  ///
+  /// In en, this message translates to:
+  /// **'Bit toggling keypad'**
+  String get bitTogglingKeypad;
 }
 
 class _AppLocalizationsDelegate

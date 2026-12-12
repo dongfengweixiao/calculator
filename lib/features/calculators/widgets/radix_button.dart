@@ -1,22 +1,13 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../l10n/l10n.dart';
 import '../radix_types.dart';
+import 'shared_buttons.dart';
 
-/// 进制按钮
+/// 进制按钮（HEX / DEC / OCT / BIN）
 ///
-/// 由三部分组成：
-/// - 竖线：选中时显示，未选中时占位隐藏。颜色为主题主色。
-/// - 标签文本：HEX / DEC / OCT / BIN
-/// - 值文本：当前进制下的数值
-///
-/// ```
-/// ┌──┬──────────────────┐
-/// │  │  HEX   FF        │
-/// │  │  DEC   255       │
-/// │  │  OCT   377       │
-/// │▌ │  BIN   11111111  │  ← 选中时竖线显示
-/// └──┴──────────────────┘
-/// ```
+/// 左侧 3px 主题色竖条指示选中态，支持右键复制当前进制数值。
 class RadixButton extends StatelessWidget {
   final RadixType radix;
   final bool isSelected;
@@ -38,62 +29,86 @@ class RadixButton extends StatelessWidget {
     RadixType.bin => 'BIN',
   };
 
+  Future<void> _showContextMenu(BuildContext context, Offset globalPos) async {
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final choice = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(
+        Rect.fromLTWH(globalPos.dx, globalPos.dy, 0, 0),
+        Offset.zero & overlay.size,
+      ),
+      items: [PopupMenuItem(value: 'copy', child: Text(context.l10n.copy))],
+    );
+    if (choice == 'copy') {
+      await Clipboard.setData(ClipboardData(text: value));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return SizedBox.expand(
-      child: TextButton(
-        onPressed: onPressed,
-        style: TextButton.styleFrom(
-          padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-        ),
-        child: Row(
-          children: [
-            const SizedBox(width: 4),
-            // 竖线（始终占位，选中时可见）
-            Container(
-              width: 3,
-              height: 20,
-              decoration: BoxDecoration(
-                color: isSelected ? colorScheme.primary : Colors.transparent,
-                borderRadius: BorderRadius.circular(1.5),
-              ),
-            ),
-            const SizedBox(width: 6),
-            // 标签
-            SizedBox(
-              width: 32,
-              child: Text(
-                _label,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: isSelected
-                      ? colorScheme.onSurface
-                      : colorScheme.onSurfaceVariant,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+    return GestureDetector(
+      onSecondaryTapDown: (d) => _showContextMenu(context, d.globalPosition),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: SizedBox.expand(
+          child: TextButton(
+            onPressed: onPressed,
+            style: CalcButtonStyles.subtle(context),
+            child: Row(
+              children: [
+                const SizedBox(width: 2),
+                // 选中态 3×16px 主题色竖条
+                Container(
+                  width: 3,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? colorScheme.primary
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(1.5),
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(width: 4),
-            // 值
-            Expanded(
-              child: Text(
-                value,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: isSelected
-                      ? colorScheme.onSurface
-                      : colorScheme.onSurfaceVariant,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 36,
+                  child: Text(
+                    _label,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isSelected
+                          ? colorScheme.onSurface
+                          : colorScheme.onSurfaceVariant,
+                      fontWeight: isSelected
+                          ? FontWeight.w600
+                          : FontWeight.normal,
+                    ),
+                  ),
                 ),
-                textAlign: TextAlign.left,
-                overflow: TextOverflow.ellipsis,
-              ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    value,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isSelected
+                          ? colorScheme.onSurface
+                          : colorScheme.onSurfaceVariant,
+                      fontWeight: isSelected
+                          ? FontWeight.w600
+                          : FontWeight.normal,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                    textAlign: TextAlign.left,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
             ),
-            const SizedBox(width: 8),
-          ],
+          ),
         ),
       ),
     );

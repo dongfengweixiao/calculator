@@ -8,12 +8,18 @@ import 'calculation_result.dart';
 class RowResult extends StatelessWidget {
   final VoidCallback? onLeftButton;
   final VoidCallback? onRightButton;
+  final VoidCallback? onCopy;
+  final VoidCallback? onPaste;
+  final bool compact;
   final String result;
 
   const RowResult({
     super.key,
     this.onLeftButton,
     this.onRightButton,
+    this.onCopy,
+    this.onPaste,
+    this.compact = false,
     this.result = '0',
   });
 
@@ -22,6 +28,9 @@ class RowResult extends StatelessWidget {
     return CalculationResult(
       onLeftButton: onLeftButton,
       onRightButton: onRightButton,
+      onCopy: onCopy,
+      onPaste: onPaste,
+      compact: compact,
       result: result,
     );
   }

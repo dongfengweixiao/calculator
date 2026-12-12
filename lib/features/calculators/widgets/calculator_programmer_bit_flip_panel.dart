@@ -18,12 +18,14 @@ import 'shared_buttons.dart';
 class CalculatorProgrammerBitFlipPanel extends StatelessWidget {
   final WordSize wordSize;
   final String binValue;
+  final String? rawBinary64;
   final ValueChanged<int>? onBitToggled;
 
   const CalculatorProgrammerBitFlipPanel({
     super.key,
     this.wordSize = WordSize.qword,
     this.binValue = '0',
+    this.rawBinary64,
     this.onBitToggled,
   });
 
@@ -53,96 +55,177 @@ class CalculatorProgrammerBitFlipPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final enabledBits = _enabledBitCount(wordSize);
 
-    return LayoutGrid(
-      columnSizes: [
-        1.fr,
-        1.fr,
-        1.fr,
-        1.fr,
-        0.8.fr,
-        1.fr,
-        1.fr,
-        1.fr,
-        1.fr,
-        0.8.fr,
-        1.fr,
-        1.fr,
-        1.fr,
-        1.fr,
-        0.8.fr,
-        1.fr,
-        1.fr,
-        1.fr,
-        1.fr,
-      ],
-      rowSizes: [1.fr, 1.fr, 1.fr, 1.fr, 1.fr, 1.fr, 1.fr, 1.fr],
-      columnGap: 1,
-      rowGap: 1,
+    return Column(
       children: [
-        // 第1行：BitFlipButton
-        for (int col = 0; col < 19; col++)
-          if (!_separatorCols.contains(col))
-            _buildBitButton(
-              0,
-              col,
-              enabledBits,
-            ).withGridPlacement(columnStart: col, rowStart: 0),
-        // 第2行：文本标签
-        _buildTextLabel('60').withGridPlacement(columnStart: 3, rowStart: 1),
-        _buildTextLabel('56').withGridPlacement(columnStart: 8, rowStart: 1),
-        _buildTextLabel('52').withGridPlacement(columnStart: 13, rowStart: 1),
-        _buildTextLabel('48').withGridPlacement(columnStart: 18, rowStart: 1),
-        // 第3行：BitFlipButton
-        for (int col = 0; col < 19; col++)
-          if (!_separatorCols.contains(col))
-            _buildBitButton(
-              1,
-              col,
-              enabledBits,
-            ).withGridPlacement(columnStart: col, rowStart: 2),
-        // 第4行：文本标签
-        _buildTextLabel('44').withGridPlacement(columnStart: 3, rowStart: 3),
-        _buildTextLabel('40').withGridPlacement(columnStart: 8, rowStart: 3),
-        _buildTextLabel('36').withGridPlacement(columnStart: 13, rowStart: 3),
-        _buildTextLabel('32').withGridPlacement(columnStart: 18, rowStart: 3),
-        // 第5行：BitFlipButton
-        for (int col = 0; col < 19; col++)
-          if (!_separatorCols.contains(col))
-            _buildBitButton(
-              2,
-              col,
-              enabledBits,
-            ).withGridPlacement(columnStart: col, rowStart: 4),
-        // 第6行：文本标签
-        _buildTextLabel('28').withGridPlacement(columnStart: 3, rowStart: 5),
-        _buildTextLabel('24').withGridPlacement(columnStart: 8, rowStart: 5),
-        _buildTextLabel('20').withGridPlacement(columnStart: 13, rowStart: 5),
-        _buildTextLabel('16').withGridPlacement(columnStart: 18, rowStart: 5),
-        // 第7行：BitFlipButton
-        for (int col = 0; col < 19; col++)
-          if (!_separatorCols.contains(col))
-            _buildBitButton(
-              3,
-              col,
-              enabledBits,
-            ).withGridPlacement(columnStart: col, rowStart: 6),
-        // 第8行：文本标签
-        _buildTextLabel('12').withGridPlacement(columnStart: 3, rowStart: 7),
-        _buildTextLabel('8').withGridPlacement(columnStart: 8, rowStart: 7),
-        _buildTextLabel('4').withGridPlacement(columnStart: 13, rowStart: 7),
-        _buildTextLabel('0').withGridPlacement(columnStart: 18, rowStart: 7),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 4),
+          child: Divider(height: 1),
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+            child: LayoutGrid(
+              columnSizes: [
+                1.fr,
+                1.fr,
+                1.fr,
+                1.fr,
+                0.8.fr,
+                1.fr,
+                1.fr,
+                1.fr,
+                1.fr,
+                0.8.fr,
+                1.fr,
+                1.fr,
+                1.fr,
+                1.fr,
+                0.8.fr,
+                1.fr,
+                1.fr,
+                1.fr,
+                1.fr,
+              ],
+              rowSizes: [1.fr, 1.fr, 1.fr, 1.fr, 1.fr, 1.fr, 1.fr, 1.fr],
+              columnGap: 1,
+              rowGap: 1,
+              children: [
+                // 第1行：BitFlipButton (63..48)
+                for (int col = 0; col < 19; col++)
+                  if (!_separatorCols.contains(col))
+                    _buildBitButton(
+                      0,
+                      col,
+                      enabledBits,
+                    ).withGridPlacement(columnStart: col, rowStart: 0),
+                // 第2行：文本标签
+                _buildTextLabel(
+                  context,
+                  '60',
+                  60 < enabledBits,
+                ).withGridPlacement(columnStart: 3, rowStart: 1),
+                _buildTextLabel(
+                  context,
+                  '56',
+                  56 < enabledBits,
+                ).withGridPlacement(columnStart: 8, rowStart: 1),
+                _buildTextLabel(
+                  context,
+                  '52',
+                  52 < enabledBits,
+                ).withGridPlacement(columnStart: 13, rowStart: 1),
+                _buildTextLabel(
+                  context,
+                  '48',
+                  48 < enabledBits,
+                ).withGridPlacement(columnStart: 18, rowStart: 1),
+                // 第3行：BitFlipButton (47..32)
+                for (int col = 0; col < 19; col++)
+                  if (!_separatorCols.contains(col))
+                    _buildBitButton(
+                      1,
+                      col,
+                      enabledBits,
+                    ).withGridPlacement(columnStart: col, rowStart: 2),
+                // 第4行：文本标签
+                _buildTextLabel(
+                  context,
+                  '44',
+                  44 < enabledBits,
+                ).withGridPlacement(columnStart: 3, rowStart: 3),
+                _buildTextLabel(
+                  context,
+                  '40',
+                  40 < enabledBits,
+                ).withGridPlacement(columnStart: 8, rowStart: 3),
+                _buildTextLabel(
+                  context,
+                  '36',
+                  36 < enabledBits,
+                ).withGridPlacement(columnStart: 13, rowStart: 3),
+                _buildTextLabel(
+                  context,
+                  '32',
+                  32 < enabledBits,
+                ).withGridPlacement(columnStart: 18, rowStart: 3),
+                // 第5行：BitFlipButton (31..16)
+                for (int col = 0; col < 19; col++)
+                  if (!_separatorCols.contains(col))
+                    _buildBitButton(
+                      2,
+                      col,
+                      enabledBits,
+                    ).withGridPlacement(columnStart: col, rowStart: 4),
+                // 第6行：文本标签
+                _buildTextLabel(
+                  context,
+                  '28',
+                  28 < enabledBits,
+                ).withGridPlacement(columnStart: 3, rowStart: 5),
+                _buildTextLabel(
+                  context,
+                  '24',
+                  24 < enabledBits,
+                ).withGridPlacement(columnStart: 8, rowStart: 5),
+                _buildTextLabel(
+                  context,
+                  '20',
+                  20 < enabledBits,
+                ).withGridPlacement(columnStart: 13, rowStart: 5),
+                _buildTextLabel(
+                  context,
+                  '16',
+                  16 < enabledBits,
+                ).withGridPlacement(columnStart: 18, rowStart: 5),
+                // 第7行：BitFlipButton (15..0)
+                for (int col = 0; col < 19; col++)
+                  if (!_separatorCols.contains(col))
+                    _buildBitButton(
+                      3,
+                      col,
+                      enabledBits,
+                    ).withGridPlacement(columnStart: col, rowStart: 6),
+                // 第8行：文本标签
+                _buildTextLabel(
+                  context,
+                  '12',
+                  12 < enabledBits,
+                ).withGridPlacement(columnStart: 3, rowStart: 7),
+                _buildTextLabel(
+                  context,
+                  '8',
+                  8 < enabledBits,
+                ).withGridPlacement(columnStart: 8, rowStart: 7),
+                _buildTextLabel(
+                  context,
+                  '4',
+                  4 < enabledBits,
+                ).withGridPlacement(columnStart: 13, rowStart: 7),
+                _buildTextLabel(
+                  context,
+                  '0',
+                  0 < enabledBits,
+                ).withGridPlacement(columnStart: 18, rowStart: 7),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }
 
-  Widget _buildTextLabel(String text) {
+  Widget _buildTextLabel(BuildContext context, String text, bool enabled) {
+    final color = Theme.of(context).colorScheme.onSurfaceVariant;
     return SizedBox.expand(
       child: Align(
-        alignment: Alignment.topCenter, // 顶部居中对齐
+        alignment: Alignment.topCenter,
         child: Text(
           text,
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-          textAlign: TextAlign.center, // 文本居中对齐
+          style: TextStyle(
+            fontSize: 11,
+            color: enabled ? color : color.withValues(alpha: 0.35),
+          ),
+          textAlign: TextAlign.center,
         ),
       ),
     );
@@ -163,10 +246,11 @@ class CalculatorProgrammerBitFlipPanel extends StatelessWidget {
   }
 
   bool _isBitSet(int bitNum) {
-    // 移除空格，然后反转字符串以便从最低位开始索引
-    final binaryStr = binValue.replaceAll(' ', '').split('').reversed.join('');
-    // 检查索引是否有效，然后检查该位是否为 '1'
-    return bitNum < binaryStr.length && binaryStr[bitNum] == '1';
+    final src = (rawBinary64 != null && rawBinary64!.length >= 64)
+        ? rawBinary64!.replaceAll(' ', '')
+        : binValue.replaceAll(' ', '');
+    final reversed = src.split('').reversed.join('');
+    return bitNum < reversed.length && reversed[bitNum] == '1';
   }
 }
 

@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_icons.dart';
+import '../../../l10n/l10n.dart';
+import 'shared_buttons.dart';
 
 /// 位移类型
 enum ShiftType {
@@ -40,61 +42,74 @@ class _BitShiftFlyoutState extends State<BitShiftFlyout> {
     _selectedType = widget.initialSelectedType;
   }
 
+  void _select(ShiftType value) {
+    setState(() => _selectedType = value);
+    switch (value) {
+      case ShiftType.arithmetic:
+        widget.onArithmeticShift?.call();
+      case ShiftType.logical:
+        widget.onLogicalShift?.call();
+      case ShiftType.rotate:
+        widget.onRotateCircular?.call();
+      case ShiftType.rotateCarry:
+        widget.onRotateCarryShift?.call();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        RadioListTile<ShiftType>(
-          title: const Text('算术移位'),
-          value: ShiftType.arithmetic,
-          groupValue: _selectedType,
-          onChanged: (value) {
-            if (value != null) {
-              setState(() => _selectedType = value);
-              widget.onArithmeticShift?.call();
-            }
-          },
-        ),
-        RadioListTile<ShiftType>(
-          title: const Text('逻辑移位'),
-          value: ShiftType.logical,
-          groupValue: _selectedType,
-          onChanged: (value) {
-            if (value != null) {
-              setState(() => _selectedType = value);
-              widget.onLogicalShift?.call();
-            }
-          },
-        ),
-        RadioListTile<ShiftType>(
-          title: const Text('旋转循环移位'),
-          value: ShiftType.rotate,
-          groupValue: _selectedType,
-          onChanged: (value) {
-            if (value != null) {
-              setState(() => _selectedType = value);
-              widget.onRotateCircular?.call();
-            }
-          },
-        ),
-        RadioListTile<ShiftType>(
-          title: const Text('带进位旋转循环移位'),
-          value: ShiftType.rotateCarry,
-          groupValue: _selectedType,
-          onChanged: (value) {
-            if (value != null) {
-              setState(() => _selectedType = value);
-              widget.onRotateCarryShift?.call();
-            }
-          },
-        ),
-      ],
+    final l10n = context.l10n;
+    return RadioGroup<ShiftType>(
+      groupValue: _selectedType,
+      onChanged: (value) {
+        if (value != null) _select(value);
+      },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          RadioListTile<ShiftType>(
+            dense: true,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+            title: Text(
+              l10n.arithmeticShift,
+              style: const TextStyle(fontSize: 13),
+            ),
+            value: ShiftType.arithmetic,
+          ),
+          RadioListTile<ShiftType>(
+            dense: true,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+            title: Text(
+              l10n.logicalShift,
+              style: const TextStyle(fontSize: 13),
+            ),
+            value: ShiftType.logical,
+          ),
+          RadioListTile<ShiftType>(
+            dense: true,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+            title: Text(
+              l10n.rotateCircularShift,
+              style: const TextStyle(fontSize: 13),
+            ),
+            value: ShiftType.rotate,
+          ),
+          RadioListTile<ShiftType>(
+            dense: true,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+            title: Text(
+              l10n.rotateCarryShift,
+              style: const TextStyle(fontSize: 13),
+            ),
+            value: ShiftType.rotateCarry,
+          ),
+        ],
+      ),
     );
   }
 }
 
-/// Lsh 左移按钮
+/// Lsh 算术左移按钮
 class LshButton extends StatelessWidget {
   final VoidCallback? onPressed;
 
@@ -102,23 +117,14 @@ class LshButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-          backgroundColor: colorScheme.surfaceContainerHigh,
-          foregroundColor: colorScheme.onSurface,
-        ),
-        child: Icon(CalculatorIcons.rol, size: 20),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      child: const Icon(CalculatorIcons.rol, size: 17),
     );
   }
 }
 
-/// Rsh 右移按钮
+/// Rsh 算术右移按钮
 class RshButton extends StatelessWidget {
   final VoidCallback? onPressed;
 
@@ -126,18 +132,9 @@ class RshButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-          backgroundColor: colorScheme.surfaceContainerHigh,
-          foregroundColor: colorScheme.onSurface,
-        ),
-        child: Icon(CalculatorIcons.ror, size: 20),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      child: const Icon(CalculatorIcons.ror, size: 17),
     );
   }
 }
@@ -150,15 +147,9 @@ class LshLogicalButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-        ),
-        child: Icon(CalculatorIcons.rol, size: 20),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      child: const Icon(CalculatorIcons.rol, size: 17),
     );
   }
 }
@@ -171,15 +162,9 @@ class RshLogicalButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-        ),
-        child: Icon(CalculatorIcons.ror, size: 20),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      child: const Icon(CalculatorIcons.ror, size: 17),
     );
   }
 }
@@ -192,15 +177,9 @@ class RolCarryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-        ),
-        child: Icon(CalculatorIcons.rol, size: 20),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      child: const Icon(CalculatorIcons.rol, size: 17),
     );
   }
 }
@@ -213,15 +192,9 @@ class RorCarryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-        ),
-        child: Icon(CalculatorIcons.ror, size: 20),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      child: const Icon(CalculatorIcons.ror, size: 17),
     );
   }
 }

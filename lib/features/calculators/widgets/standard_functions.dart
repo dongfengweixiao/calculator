@@ -29,7 +29,7 @@ class StandardFunctions extends StatelessWidget {
     return LayoutGrid(
       columnSizes: [1.fr, 1.fr, 1.fr],
       rowSizes: [1.fr],
-      columnGap: 4,
+      columnGap: 2,
       rowGap: 0,
       children: [
         InvertButton(

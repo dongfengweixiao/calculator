@@ -35,13 +35,13 @@ class BitwiseFlyout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 196,
+      width: 210,
       height: 96,
       child: LayoutGrid(
         columnSizes: [1.fr, 1.fr, 1.fr],
         rowSizes: [1.fr, 1.fr],
-        columnGap: 4,
-        rowGap: 4,
+        columnGap: 2,
+        rowGap: 2,
         children: [
           AndButton(
             onPressed: onAnd,
@@ -75,11 +75,10 @@ class AndButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return CalcButton(
       onPressed: onPressed,
-      backgroundColor: colorScheme.surfaceContainerLow,
-      child: const Text('AND', style: TextStyle(fontSize: 14)),
+      variant: CalcButtonVariant.number,
+      child: const Text('AND', style: TextStyle(fontSize: 13)),
     );
   }
 }
@@ -92,11 +91,10 @@ class OrButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return CalcButton(
       onPressed: onPressed,
-      backgroundColor: colorScheme.surfaceContainerLow,
-      child: const Text('OR', style: TextStyle(fontSize: 14)),
+      variant: CalcButtonVariant.number,
+      child: const Text('OR', style: TextStyle(fontSize: 13)),
     );
   }
 }
@@ -109,11 +107,10 @@ class NotButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return CalcButton(
       onPressed: onPressed,
-      backgroundColor: colorScheme.surfaceContainerLow,
-      child: const Text('NOT', style: TextStyle(fontSize: 14)),
+      variant: CalcButtonVariant.number,
+      child: const Text('NOT', style: TextStyle(fontSize: 13)),
     );
   }
 }
@@ -126,11 +123,10 @@ class NandButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return CalcButton(
       onPressed: onPressed,
-      backgroundColor: colorScheme.surfaceContainerLow,
-      child: const Text('NAND', style: TextStyle(fontSize: 14)),
+      variant: CalcButtonVariant.number,
+      child: const Text('NAND', style: TextStyle(fontSize: 13)),
     );
   }
 }
@@ -143,11 +139,10 @@ class NorButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return CalcButton(
       onPressed: onPressed,
-      backgroundColor: colorScheme.surfaceContainerLow,
-      child: const Text('NOR', style: TextStyle(fontSize: 14)),
+      variant: CalcButtonVariant.number,
+      child: const Text('NOR', style: TextStyle(fontSize: 13)),
     );
   }
 }
@@ -160,11 +155,10 @@ class XorButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return CalcButton(
       onPressed: onPressed,
-      backgroundColor: colorScheme.surfaceContainerLow,
-      child: const Text('XOR', style: TextStyle(fontSize: 14)),
+      variant: CalcButtonVariant.number,
+      child: const Text('XOR', style: TextStyle(fontSize: 13)),
     );
   }
 }

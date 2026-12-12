@@ -74,10 +74,9 @@ class CalculatorService {
     return calculator_get_angle_type(_calculator!);
   }
 
-  /// Get the current word size from engine
-  /// Returns: 8 = BYTE, 16 = WORD, 32 = DWORD, 64 = QWORD
+  /// Get the current word size from engine (CalcWordType: 0=QWORD, 1=DWORD, 2=WORD, 3=BYTE)
   int getWordSize() {
-    if (!_isInitialized) return 64; // Default to QWORD
+    if (!_isInitialized) return CalcWordType.CALC_WORD_QWORD.value;
     return calculator_get_word_width(_calculator!);
   }
 
@@ -239,7 +238,22 @@ class CalculatorService {
   /// Clear all memory
   void memoryClear() {
     if (!_isInitialized) return;
-    calculator_memory_clear(_calculator!);
+    calculator_memory_clear_all(_calculator!);
+  }
+
+  /// Get 64-char binary display string from engine
+  String getBinaryDisplay() {
+    if (!_isInitialized) return '0' * 64;
+    final buffer = calloc<Char>(128);
+    try {
+      final length = calculator_get_binary_display(_calculator!, buffer, 128);
+      if (length > 0) {
+        return buffer.cast<Utf8>().toDartString(length: length);
+      }
+      return '0' * 64;
+    } finally {
+      calloc.free(buffer);
+    }
   }
 
   /// Get memory count
@@ -346,6 +360,12 @@ class CalculatorService {
   void loadHistoryAt(int index) {
     if (!_isInitialized) return;
     calculator_history_load_at(_calculator!, index);
+  }
+
+  /// Remove history item at index
+  void removeHistoryAt(int index) {
+    if (!_isInitialized) return;
+    calculator_history_remove_at(_calculator!, index);
   }
 
   /// Clear history

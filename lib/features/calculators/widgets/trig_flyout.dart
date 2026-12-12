@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_layout_grid/flutter_layout_grid.dart';
 import 'package:easy_rich_text/easy_rich_text.dart';
 
+import '../../../core/theme/app_icons.dart';
 import '../trig_types.dart';
 import 'shared_buttons.dart';
 
@@ -115,13 +116,13 @@ class _TrigFlyoutState extends State<TrigFlyout> {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 258,
+      width: 260,
       height: 96,
       child: LayoutGrid(
         columnSizes: [1.fr, 1.fr, 1.fr, 1.fr],
         rowSizes: [1.fr, 1.fr],
-        columnGap: 4,
-        rowGap: 4,
+        columnGap: 2,
+        rowGap: 2,
         children: [
           // Row 0
           TrigShiftButton(
@@ -178,22 +179,12 @@ class TrigShiftButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-          backgroundColor: isSelected
-              ? colorScheme.primary
-              : colorScheme.surfaceVariant,
-          foregroundColor: isSelected
-              ? colorScheme.onPrimary
-              : colorScheme.onSurfaceVariant,
-        ),
-        child: Text('2nd', style: const TextStyle(fontSize: 14)),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      variant: isSelected
+          ? CalcButtonVariant.accent
+          : CalcButtonVariant.operator,
+      child: const Icon(CalculatorIcons.shift, size: 17),
     );
   }
 }
@@ -207,21 +198,39 @@ class HypButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-          backgroundColor: isSelected
-              ? colorScheme.primary
-              : colorScheme.surfaceVariant,
-          foregroundColor: isSelected
-              ? colorScheme.onPrimary
-              : colorScheme.onSurfaceVariant,
-        ),
-        child: Text('Hyp', style: const TextStyle(fontSize: 14)),
+    return CalcButton(
+      onPressed: onPressed,
+      variant: isSelected
+          ? CalcButtonVariant.accent
+          : CalcButtonVariant.operator,
+      child: const Text('hyp', style: TextStyle(fontSize: 13)),
+    );
+  }
+}
+
+class _TrigFunctionButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onPressed;
+
+  const _TrigFunctionButton({required this.label, this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = Theme.of(context).colorScheme.onSurface;
+    return CalcButton(
+      onPressed: onPressed,
+      variant: CalcButtonVariant.number,
+      child: EasyRichText(
+        label,
+        patternList: [
+          EasyRichTextPattern(
+            targetString: '-1',
+            superScript: true,
+            matchWordBoundaries: false,
+            style: TextStyle(fontSize: 10, color: fg),
+          ),
+        ],
+        defaultStyle: TextStyle(fontSize: 13, color: fg),
       ),
     );
   }
@@ -235,24 +244,8 @@ class SinButton extends StatelessWidget {
   const SinButton({super.key, required this.label, this.onPressed});
 
   @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return CalcButton(
-      onPressed: onPressed,
-      backgroundColor: colorScheme.surfaceContainerLow,
-      child: EasyRichText(
-        label,
-        patternList: [
-          EasyRichTextPattern(
-            targetString: '-1',
-            superScript: true,
-            matchWordBoundaries: false,
-          ),
-        ],
-        defaultStyle: const TextStyle(fontSize: 14),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      _TrigFunctionButton(label: label, onPressed: onPressed);
 }
 
 /// Cos 按钮族
@@ -263,24 +256,8 @@ class CosButton extends StatelessWidget {
   const CosButton({super.key, required this.label, this.onPressed});
 
   @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return CalcButton(
-      onPressed: onPressed,
-      backgroundColor: colorScheme.surfaceContainerLow,
-      child: EasyRichText(
-        label,
-        patternList: [
-          EasyRichTextPattern(
-            targetString: '-1',
-            superScript: true,
-            matchWordBoundaries: false,
-          ),
-        ],
-        defaultStyle: const TextStyle(fontSize: 14),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      _TrigFunctionButton(label: label, onPressed: onPressed);
 }
 
 /// Tan 按钮族
@@ -291,24 +268,8 @@ class TanButton extends StatelessWidget {
   const TanButton({super.key, required this.label, this.onPressed});
 
   @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return CalcButton(
-      onPressed: onPressed,
-      backgroundColor: colorScheme.surfaceContainerLow,
-      child: EasyRichText(
-        label,
-        patternList: [
-          EasyRichTextPattern(
-            targetString: '-1',
-            superScript: true,
-            matchWordBoundaries: false,
-          ),
-        ],
-        defaultStyle: const TextStyle(fontSize: 14),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      _TrigFunctionButton(label: label, onPressed: onPressed);
 }
 
 /// Sec 按钮族
@@ -319,24 +280,8 @@ class SecButton extends StatelessWidget {
   const SecButton({super.key, required this.label, this.onPressed});
 
   @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return CalcButton(
-      onPressed: onPressed,
-      backgroundColor: colorScheme.surfaceContainerLow,
-      child: EasyRichText(
-        label,
-        patternList: [
-          EasyRichTextPattern(
-            targetString: '-1',
-            superScript: true,
-            matchWordBoundaries: false,
-          ),
-        ],
-        defaultStyle: const TextStyle(fontSize: 14),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      _TrigFunctionButton(label: label, onPressed: onPressed);
 }
 
 /// Csc 按钮族
@@ -347,24 +292,8 @@ class CscButton extends StatelessWidget {
   const CscButton({super.key, required this.label, this.onPressed});
 
   @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return CalcButton(
-      onPressed: onPressed,
-      backgroundColor: colorScheme.surfaceContainerLow,
-      child: EasyRichText(
-        label,
-        patternList: [
-          EasyRichTextPattern(
-            targetString: '-1',
-            superScript: true,
-            matchWordBoundaries: false,
-          ),
-        ],
-        defaultStyle: const TextStyle(fontSize: 14),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      _TrigFunctionButton(label: label, onPressed: onPressed);
 }
 
 /// Cot 按钮族
@@ -375,22 +304,6 @@ class CotButton extends StatelessWidget {
   const CotButton({super.key, required this.label, this.onPressed});
 
   @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return CalcButton(
-      onPressed: onPressed,
-      backgroundColor: colorScheme.surfaceContainerLow,
-      child: EasyRichText(
-        label,
-        patternList: [
-          EasyRichTextPattern(
-            targetString: '-1',
-            superScript: true,
-            matchWordBoundaries: false,
-          ),
-        ],
-        defaultStyle: const TextStyle(fontSize: 14),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      _TrigFunctionButton(label: label, onPressed: onPressed);
 }

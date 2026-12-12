@@ -31,33 +31,39 @@ class UnitSelectorRow extends StatelessWidget {
 
     return Container(
       height: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       alignment: Alignment.centerLeft,
-      child: DropdownButton<ConverterUnit>(
-        value: selectedUnit,
-        isExpanded: true,
-        isDense: true,
-        underline: const SizedBox(),
-        icon: Icon(
-          CalculatorIcons.downArrow,
-          size: 20,
-          color: theme.colorScheme.onSurface,
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<ConverterUnit>(
+          value: selectedUnit,
+          isDense: true,
+          menuMaxHeight: 320,
+          borderRadius: BorderRadius.circular(8),
+          icon: Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: Icon(
+              CalculatorIcons.downArrow,
+              size: 11,
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            color: theme.colorScheme.onSurface,
+          ),
+          items: units.map((unit) {
+            return DropdownMenuItem<ConverterUnit>(
+              value: unit,
+              child: Text(unit.localizedName),
+            );
+          }).toList(),
+          onChanged: (unit) {
+            if (unit != null && unit != selectedUnit) {
+              onUnitChanged(unit);
+            }
+          },
         ),
-        style: TextStyle(
-          fontSize: 14,
-          color: theme.colorScheme.onSurface,
-        ),
-        items: units.map((unit) {
-          return DropdownMenuItem<ConverterUnit>(
-            value: unit,
-            child: Text(unit.localizedName),
-          );
-        }).toList(),
-        onChanged: (unit) {
-          if (unit != null && unit != selectedUnit) {
-            onUnitChanged(unit);
-          }
-        },
       ),
     );
   }

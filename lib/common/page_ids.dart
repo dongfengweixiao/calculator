@@ -3,6 +3,7 @@ class PageIDs {
   static const standard = 'standard';
   static const scientific = 'scientific';
   static const programmer = 'programmer';
+  static const dateCalculation = 'date_calculation';
   // 单位换算类型页面ID
   static const volumeConverter = 'converter_volume';
   static const temperatureConverter = 'converter_temperature';
@@ -17,13 +18,7 @@ class PageIDs {
   static const pressureConverter = 'converter_pressure';
   static const angleConverter = 'converter_angle';
 
-  static const replacers = {standard, scientific, programmer};
-
-  static const permanent = {
-    standard,
-    scientific,
-    programmer,
-    settings,
+  static const converters = {
     volumeConverter,
     temperatureConverter,
     lengthConverter,
@@ -36,5 +31,22 @@ class PageIDs {
     dataConverter,
     pressureConverter,
     angleConverter,
+  };
+
+  static const replacers = {
+    standard,
+    scientific,
+    programmer,
+    dateCalculation,
+    ...converters,
+  };
+
+  static const permanent = {
+    standard,
+    scientific,
+    programmer,
+    dateCalculation,
+    settings,
+    ...converters,
   };
 }

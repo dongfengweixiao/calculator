@@ -1,39 +1,97 @@
 import 'package:material_ui/material_ui.dart';
 
-/// 换算值展示组件
+import '../../../l10n/l10n.dart';
+
+/// 换算值展示组件（模仿微软计算器 UnitConverter CalculationResult）
 ///
-/// 用于单位换算页面中展示源值或结果值，文本左对齐并自动缩放以撑满可用空间。
-class ConverterDisplay extends StatelessWidget {
-  /// 显示的文本内容
+/// 选中项使用 SemiBold，未选中项使用 Light；左对齐并自动缩放字号，支持右键复制/粘贴。
+class ConverterDisplay extends StatefulWidget {
   final String value;
-
-  /// 是否选中
   final bool isSelected;
-
-  /// 点击回调
   final VoidCallback? onTap;
+  final VoidCallback? onCopy;
+  final VoidCallback? onPaste;
 
   const ConverterDisplay({
     super.key,
     required this.value,
     this.isSelected = false,
     this.onTap,
+    this.onCopy,
+    this.onPaste,
   });
 
   @override
+  State<ConverterDisplay> createState() => _ConverterDisplayState();
+}
+
+class _ConverterDisplayState extends State<ConverterDisplay> {
+  bool _hovered = false;
+
+  Future<void> _showContextMenu(BuildContext context, Offset globalPos) async {
+    if (widget.onCopy == null && widget.onPaste == null) return;
+    final l10n = context.l10n;
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final choice = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(
+        Rect.fromLTWH(globalPos.dx, globalPos.dy, 0, 0),
+        Offset.zero & overlay.size,
+      ),
+      items: [
+        if (widget.onCopy != null)
+          PopupMenuItem(value: 'copy', child: Text(l10n.copy)),
+        if (widget.onPaste != null)
+          PopupMenuItem(value: 'paste', child: Text(l10n.paste)),
+      ],
+    );
+    if (choice == 'copy') {
+      widget.onCopy?.call();
+    } else if (choice == 'paste') {
+      widget.onPaste?.call();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            value,
-            style: TextStyle(
-              fontSize: 800,
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+    final width = MediaQuery.sizeOf(context).width;
+    final maxFontSize = width >= 640 ? 46.0 : 40.0;
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final hoverBg = isDark
+        ? Colors.white.withValues(alpha: 0.04)
+        : Colors.black.withValues(alpha: 0.03);
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        onSecondaryTapDown: (d) => _showContextMenu(context, d.globalPosition),
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          decoration: BoxDecoration(
+            color: _hovered ? hoverBg : Colors.transparent,
+            borderRadius: BorderRadius.circular(4),
+          ),
+          alignment: Alignment.centerLeft,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              widget.value,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: maxFontSize,
+                fontWeight: widget.isSelected
+                    ? FontWeight.w600
+                    : FontWeight.w300,
+                color: colorScheme.onSurface,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ),

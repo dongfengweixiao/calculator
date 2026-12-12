@@ -41,7 +41,7 @@ class StandardOperators extends StatelessWidget {
     return LayoutGrid(
       columnSizes: [1.fr],
       rowSizes: [1.fr, 1.fr, 1.fr, 1.fr, 1.fr],
-      rowGap: 4,
+      rowGap: 2,
       children: [
         DivideButton(
           onPressed: onDivide,
@@ -73,7 +73,7 @@ class DivideButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
-      child: const Icon(CalculatorIcons.divide, size: 20),
+      child: const Icon(CalculatorIcons.divide, size: 17),
     );
   }
 }
@@ -88,7 +88,7 @@ class MultiplyButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
-      child: const Icon(CalculatorIcons.multiply, size: 20),
+      child: const Icon(CalculatorIcons.multiply, size: 17),
     );
   }
 }
@@ -103,7 +103,7 @@ class MinusButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
-      child: const Icon(CalculatorIcons.minus, size: 20),
+      child: const Icon(CalculatorIcons.minus, size: 17),
     );
   }
 }
@@ -118,7 +118,7 @@ class PlusButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
-      child: const Icon(CalculatorIcons.plus, size: 20),
+      child: const Icon(CalculatorIcons.plus, size: 17),
     );
   }
 }
@@ -131,18 +131,10 @@ class EqualButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-          backgroundColor: colorScheme.primary,
-          foregroundColor: colorScheme.onPrimary,
-        ),
-        child: const Icon(CalculatorIcons.equals, size: 20),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      variant: CalcButtonVariant.accent,
+      child: const Icon(CalculatorIcons.equals, size: 17),
     );
   }
 }

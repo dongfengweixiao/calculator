@@ -24,7 +24,7 @@ void registerDependencies() {
       await wm.waitUntilReadyToShow(
         const WindowOptions(
           backgroundColor: Colors.transparent,
-          minimumSize: Size(500, 700),
+          minimumSize: Size(320, 500),
           skipTaskbar: false,
           titleBarStyle: TitleBarStyle.hidden,
         ),

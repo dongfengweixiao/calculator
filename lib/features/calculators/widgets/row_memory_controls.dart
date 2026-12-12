@@ -12,6 +12,9 @@ class RowMemoryControls extends StatelessWidget {
   final VoidCallback? onMemorySubtract;
   final VoidCallback? onMemoryStore;
   final VoidCallback? onMemory;
+  final bool hasMemory;
+  final bool hasError;
+  final bool showMemoryPanelButton;
 
   const RowMemoryControls({
     super.key,
@@ -21,6 +24,9 @@ class RowMemoryControls extends StatelessWidget {
     this.onMemorySubtract,
     this.onMemoryStore,
     this.onMemory,
+    this.hasMemory = false,
+    this.hasError = false,
+    this.showMemoryPanelButton = true,
   });
 
   @override
@@ -32,6 +38,9 @@ class RowMemoryControls extends StatelessWidget {
       onMemorySubtract: onMemorySubtract,
       onMemoryStore: onMemoryStore,
       onMemory: onMemory,
+      hasMemory: hasMemory,
+      hasError: hasError,
+      showMemoryPanelButton: showMemoryPanelButton,
     );
   }
 }

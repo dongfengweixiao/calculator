@@ -53,8 +53,8 @@ class NumberPad extends StatelessWidget {
     return LayoutGrid(
       columnSizes: [1.fr, 1.fr, 1.fr],
       rowSizes: [1.fr, 1.fr, 1.fr, 1.fr],
-      columnGap: 4,
-      rowGap: 4,
+      columnGap: 2,
+      rowGap: 2,
       children: [
         // Row 0
         NumXButton(
@@ -121,11 +121,13 @@ class NumXButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return CalcButton(
       onPressed: onPressed != null ? () => onPressed!(digit) : null,
-      backgroundColor: colorScheme.surfaceContainerLow,
-      child: Text('$digit', style: const TextStyle(fontSize: 20)),
+      variant: CalcButtonVariant.number,
+      child: Text(
+        '$digit',
+        style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w500),
+      ),
     );
   }
 }
@@ -138,11 +140,10 @@ class DecimalSeparatorButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return CalcButton(
       onPressed: onPressed,
-      backgroundColor: colorScheme.surfaceContainerLow,
-      child: const Icon(CalculatorIcons.dot, size: 20),
+      variant: CalcButtonVariant.number,
+      child: const Icon(CalculatorIcons.dot, size: 18),
     );
   }
 }
@@ -155,11 +156,10 @@ class NegateButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return CalcButton(
       onPressed: onPressed,
-      backgroundColor: colorScheme.surfaceContainerLow,
-      child: const Icon(CalculatorIcons.negate, size: 20),
+      variant: CalcButtonVariant.number,
+      child: const Icon(CalculatorIcons.negate, size: 18),
     );
   }
 }

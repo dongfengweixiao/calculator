@@ -4,8 +4,6 @@ import 'package:flutter_it/flutter_it.dart';
 
 import '../../common/page_ids.dart';
 import '../../common/view/global_keys.dart';
-import '../../common/view/icons.dart';
-import '../../common/view/ui_constants.dart';
 import '../../extensions/build_context_x.dart';
 import '../../extensions/target_platform_x.dart';
 import 'create_master_items.dart';
@@ -20,23 +18,9 @@ class MasterDetailPage extends StatelessWidget {
     final routingManager = di<RoutingManager>();
 
     final drawer = Drawer(
-      width: kMasterDetailSideBarWidth,
-      child: Stack(
-        children: [
-          const MasterPanel(),
-          Positioned(
-            left: isMacOS ? 5 : null,
-            top: 5,
-            right: isMacOS ? null : 5,
-            child: IconButton(
-              onPressed: isMacOS
-                  ? () => masterScaffoldKey.currentState?.closeEndDrawer()
-                  : () => masterScaffoldKey.currentState?.closeDrawer(),
-              icon: Icon(Iconz.close),
-            ),
-          ),
-        ],
-      ),
+      width: 256,
+      elevation: 16,
+      child: const MasterPanel(isInDrawer: true),
     );
 
     return Scaffold(
@@ -44,6 +28,7 @@ class MasterDetailPage extends StatelessWidget {
       key: masterScaffoldKey,
       endDrawer: isMacOS ? drawer : null,
       drawer: isMacOS ? null : drawer,
+      drawerScrimColor: Colors.black.withValues(alpha: 0.25),
       body: Row(
         children: [
           if (context.showMasterPanel) const MasterPanel(),
@@ -67,6 +52,10 @@ class MasterDetailPage extends StatelessWidget {
                   settings: settings,
                   maintainState: PageIDs.permanent.contains(settings.name),
                   pageBuilder: (context, _, _) => page,
+                  transitionDuration: const Duration(milliseconds: 120),
+                  reverseTransitionDuration: const Duration(milliseconds: 100),
+                  transitionsBuilder: (context, animation, _, child) =>
+                      FadeTransition(opacity: animation, child: child),
                 );
               },
             ),

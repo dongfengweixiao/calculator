@@ -59,12 +59,6 @@ class ConverterConfigs {
       titleKey: 'volumeConverterTitle',
       icon: CalculatorIcons.volume,
     ),
-    'temperature': UnitConverterConfig(
-      categoryId: 2,
-      titleKey: 'temperatureConverterTitle',
-      showSignToggle: true,
-      icon: CalculatorIcons.temperature,
-    ),
     'length': UnitConverterConfig(
       categoryId: 0,
       titleKey: 'lengthConverterTitle',
@@ -74,6 +68,12 @@ class ConverterConfigs {
       categoryId: 1,
       titleKey: 'weightConverterTitle',
       icon: CalculatorIcons.weight,
+    ),
+    'temperature': UnitConverterConfig(
+      categoryId: 2,
+      titleKey: 'temperatureConverterTitle',
+      showSignToggle: true,
+      icon: CalculatorIcons.temperature,
     ),
     'energy': UnitConverterConfig(
       categoryId: 3,
@@ -99,7 +99,7 @@ class ConverterConfigs {
       categoryId: 7,
       titleKey: 'powerConverterTitle',
       showSignToggle: true,
-      icon: CalculatorIcons.power,
+      icon: CalculatorIcons.powerConverter,
     ),
     'data': UnitConverterConfig(
       categoryId: 8,

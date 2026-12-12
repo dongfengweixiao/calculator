@@ -2,42 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_layout_grid/flutter_layout_grid.dart';
 
 import '../../../core/theme/app_icons.dart';
+import 'shared_buttons.dart';
 
 /// 科学函数按钮列
-///
-/// 使用 flutter_layout_grid 实现 6行×1列:
-/// ```
-///   ┌─────────┐
-///   │  x²    │
-///   ├─────────┤
-///   │  √x    │
-///   ├─────────┤
-///   │  xʸ    │
-///   ├─────────┤
-///   │ 10ˣ    │
-///   ├─────────┤
-///   │  log   │
-///   ├─────────┤
-///   │  ln    │
-///   └─────────┘
-/// ```
-///
-/// 当 [isShift] 为 true 时显示 Shift 模式按钮组:
-/// ```
-///   ┌─────────┐
-///   │  x³    │
-///   ├─────────┤
-///   │  ∛x    │
-///   ├─────────┤
-///   │  ʸ√x   │
-///   ├─────────┤
-///   │  2ˣ    │
-///   ├─────────┤
-///   │  logᵧ  │
-///   ├─────────┤
-///   │  eˣ    │
-///   └─────────┘
-/// ```
 class ScientificFunctions extends StatelessWidget {
   final bool isShift;
 
@@ -77,8 +44,8 @@ class ScientificFunctions extends StatelessWidget {
     return LayoutGrid(
       columnSizes: [1.fr],
       rowSizes: [1.fr, 1.fr, 1.fr, 1.fr, 1.fr, 1.fr],
-      columnGap: 4,
-      rowGap: 4,
+      columnGap: 2,
+      rowGap: 2,
       children: [
         if (isShift)
           CubeButton(
@@ -133,54 +100,6 @@ class ScientificFunctions extends StatelessWidget {
   }
 }
 
-/// x² 平方按钮
-class XPower2Button extends StatelessWidget {
-  final VoidCallback? onPressed;
-
-  const XPower2Button({super.key, this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-          backgroundColor: colorScheme.surfaceContainerHigh,
-          foregroundColor: colorScheme.onSurface,
-        ),
-        child: const Icon(CalculatorIcons.square, size: 20),
-      ),
-    );
-  }
-}
-
-/// √x 平方根按钮
-class SquareRootButton extends StatelessWidget {
-  final VoidCallback? onPressed;
-
-  const SquareRootButton({super.key, this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-          backgroundColor: colorScheme.surfaceContainerHigh,
-          foregroundColor: colorScheme.onSurface,
-        ),
-        child: const Icon(CalculatorIcons.squareRoot, size: 20),
-      ),
-    );
-  }
-}
-
 /// xʸ 幂按钮
 class PowerButton extends StatelessWidget {
   final VoidCallback? onPressed;
@@ -189,18 +108,9 @@ class PowerButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-          backgroundColor: colorScheme.surfaceContainerHigh,
-          foregroundColor: colorScheme.onSurface,
-        ),
-        child: const Icon(CalculatorIcons.power, size: 20),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      child: const Icon(CalculatorIcons.power, size: 17),
     );
   }
 }
@@ -213,18 +123,9 @@ class PowerOf10Button extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-          backgroundColor: colorScheme.surfaceContainerHigh,
-          foregroundColor: colorScheme.onSurface,
-        ),
-        child: const Icon(CalculatorIcons.powerOf10, size: 20),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      child: const Icon(CalculatorIcons.powerOf10, size: 17),
     );
   }
 }
@@ -237,18 +138,9 @@ class LogBase10Button extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-          backgroundColor: colorScheme.surfaceContainerHigh,
-          foregroundColor: colorScheme.onSurface,
-        ),
-        child: const Text('log', style: TextStyle(fontSize: 14)),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      child: const Text('log', style: TextStyle(fontSize: 14)),
     );
   }
 }
@@ -261,23 +153,14 @@ class LogBaseEButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-          backgroundColor: colorScheme.surfaceContainerHigh,
-          foregroundColor: colorScheme.onSurface,
-        ),
-        child: const Text('ln', style: TextStyle(fontSize: 14)),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      child: const Text('ln', style: TextStyle(fontSize: 14)),
     );
   }
 }
 
-/// x³ 笂按钮
+/// x³ 立方按钮
 class CubeButton extends StatelessWidget {
   final VoidCallback? onPressed;
 
@@ -285,23 +168,14 @@ class CubeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-          backgroundColor: colorScheme.surfaceContainerHigh,
-          foregroundColor: colorScheme.onSurface,
-        ),
-        child: const Icon(CalculatorIcons.cube, size: 20),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      child: const Icon(CalculatorIcons.cube, size: 17),
     );
   }
 }
 
-/// ∛x 笱根按钮
+/// ∛x 立方根按钮
 class CubeRootButton extends StatelessWidget {
   final VoidCallback? onPressed;
 
@@ -309,18 +183,9 @@ class CubeRootButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-          backgroundColor: colorScheme.surfaceContainerHigh,
-          foregroundColor: colorScheme.onSurface,
-        ),
-        child: const Icon(CalculatorIcons.cubeRoot, size: 20),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      child: const Icon(CalculatorIcons.cubeRoot, size: 17),
     );
   }
 }
@@ -333,18 +198,9 @@ class YSquareRootButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-          backgroundColor: colorScheme.surfaceContainerHigh,
-          foregroundColor: colorScheme.onSurface,
-        ),
-        child: const Icon(CalculatorIcons.yRoot, size: 20),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      child: const Icon(CalculatorIcons.yRoot, size: 17),
     );
   }
 }
@@ -357,18 +213,9 @@ class TwoPowerXButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-          backgroundColor: colorScheme.surfaceContainerHigh,
-          foregroundColor: colorScheme.onSurface,
-        ),
-        child: const Icon(CalculatorIcons.powerOf2, size: 20),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      child: const Icon(CalculatorIcons.powerOf2, size: 17),
     );
   }
 }
@@ -381,18 +228,9 @@ class LogBaseYButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-          backgroundColor: colorScheme.surfaceContainerHigh,
-          foregroundColor: colorScheme.onSurface,
-        ),
-        child: const Icon(CalculatorIcons.logBaseY, size: 20),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      child: const Icon(CalculatorIcons.logBaseY, size: 17),
     );
   }
 }
@@ -405,18 +243,9 @@ class PowerOfEButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-          backgroundColor: colorScheme.surfaceContainerHigh,
-          foregroundColor: colorScheme.onSurface,
-        ),
-        child: const Icon(CalculatorIcons.powerOfE, size: 20),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      child: const Icon(CalculatorIcons.powerOfE, size: 17),
     );
   }
 }

@@ -74,6 +74,9 @@ class CalculatorProgrammerRadixOperators extends StatefulWidget {
   /// 最大可用数字，超过此值的数字按钮将被禁用
   final int maxDigit;
 
+  final bool hasEntry;
+  final bool hasError;
+
   const CalculatorProgrammerRadixOperators({
     super.key,
     this.onAnd,
@@ -110,6 +113,8 @@ class CalculatorProgrammerRadixOperators extends StatefulWidget {
     this.onRorc,
     this.isHexEnabled = true,
     this.maxDigit = 9,
+    this.hasEntry = false,
+    this.hasError = false,
   });
 
   @override
@@ -122,82 +127,91 @@ class _CalculatorProgrammerRadixOperatorsState
   // 位移类型
   ShiftType _shiftType = ShiftType.arithmetic;
 
+  VoidCallback? _guard(VoidCallback? fn) => widget.hasError ? null : fn;
+
   @override
   Widget build(BuildContext context) {
-    return LayoutGrid(
-      columnSizes: [1.fr, 1.fr, 1.fr, 1.fr, 1.fr],
-      rowSizes: [1.fr, 1.fr, 1.fr, 1.fr, 1.fr, 1.fr, 1.fr],
-      columnGap: 4,
-      rowGap: 4,
-      children: [
-        // Row 0: ProgrammerOperatorPanelRow (占5列)
-        ProgrammerOperatorPanelRow(
-          onAnd: widget.onAnd,
-          onOr: widget.onOr,
-          onNot: widget.onNot,
-          onNand: widget.onNand,
-          onNor: widget.onNor,
-          onXor: widget.onXor,
-          onArithmeticShift: () {
-            setState(() => _shiftType = ShiftType.arithmetic);
-          },
-          onLogicalShift: () {
-            setState(() => _shiftType = ShiftType.logical);
-          },
-          onRotateCircular: () {
-            setState(() => _shiftType = ShiftType.rotate);
-          },
-          onRotateCarryShift: () {
-            setState(() => _shiftType = ShiftType.rotateCarry);
-          },
-          selectedShiftType: _shiftType,
-        ).withGridPlacement(columnStart: 0, rowStart: 0, columnSpan: 5),
-        // Row 1
-        _buildLeftShiftButton().withGridPlacement(columnStart: 1, rowStart: 1),
-        _buildRightShiftButton().withGridPlacement(columnStart: 2, rowStart: 1),
-        ClearBackspaceRow(
-          hasEntry: widget.result != '0',
-          onClear: widget.onClear,
-          onClearEntry: widget.onClearEntry,
-          onBackspace: widget.onBackspace,
-        ).withGridPlacement(columnStart: 3, columnSpan: 2, rowStart: 1),
-        // Row 2
-        OpenParenthesisButton(
-          onPressed: widget.onOpenParen,
-          count: widget.openParenCount,
-        ).withGridPlacement(columnStart: 1, rowStart: 2),
-        CloseParenthesisButton(
-          onPressed: widget.onCloseParen,
-        ).withGridPlacement(columnStart: 2, rowStart: 2),
-        PercentButton(
-          onPressed: widget.onPercent,
-        ).withGridPlacement(columnStart: 3, rowStart: 2),
-        // Row 2~6, Col 4: StandardOperators
-        StandardOperators(
-          onDivide: widget.onDivide,
-          onMultiply: widget.onMultiply,
-          onSubtract: widget.onSubtract,
-          onAdd: widget.onAdd,
-          onEquals: widget.onEquals,
-        ).withGridPlacement(columnStart: 4, rowStart: 2, rowSpan: 5),
-        // Row 1~6, Col 0: HexDigitPad
-        HexDigitPad(
-          onHex: widget.onHex,
-          isEnabled: widget.isHexEnabled,
-        ).withGridPlacement(columnStart: 0, rowStart: 1, rowSpan: 6),
-        // Row 3~6, Col 1~3: NumberPad
-        NumberPad(
-          onDigit: widget.onDigit,
-          onDecimal: widget.onDecimal,
-          onNegate: widget.onNegate,
-          maxDigit: widget.maxDigit,
-        ).withGridPlacement(
-          columnStart: 1,
-          rowStart: 3,
-          columnSpan: 3,
-          rowSpan: 4,
-        ),
-      ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+      child: LayoutGrid(
+        columnSizes: [1.fr, 1.fr, 1.fr, 1.fr, 1.fr],
+        rowSizes: [1.fr, 1.fr, 1.fr, 1.fr, 1.fr, 1.fr, 1.fr],
+        columnGap: 2,
+        rowGap: 2,
+        children: [
+          // Row 0: ProgrammerOperatorPanelRow (占5列)
+          ProgrammerOperatorPanelRow(
+            enabled: !widget.hasError,
+            onAnd: widget.onAnd,
+            onOr: widget.onOr,
+            onNot: widget.onNot,
+            onNand: widget.onNand,
+            onNor: widget.onNor,
+            onXor: widget.onXor,
+            onArithmeticShift: () {
+              setState(() => _shiftType = ShiftType.arithmetic);
+            },
+            onLogicalShift: () {
+              setState(() => _shiftType = ShiftType.logical);
+            },
+            onRotateCircular: () {
+              setState(() => _shiftType = ShiftType.rotate);
+            },
+            onRotateCarryShift: () {
+              setState(() => _shiftType = ShiftType.rotateCarry);
+            },
+            selectedShiftType: _shiftType,
+          ).withGridPlacement(columnStart: 0, rowStart: 0, columnSpan: 5),
+          // Row 1
+          _buildLeftShiftButton().withGridPlacement(columnStart: 1, rowStart: 1),
+          _buildRightShiftButton().withGridPlacement(
+            columnStart: 2,
+            rowStart: 1,
+          ),
+          ClearBackspaceRow(
+            hasEntry: widget.hasEntry,
+            onClear: widget.onClear,
+            onClearEntry: widget.onClearEntry,
+            onBackspace: widget.onBackspace,
+          ).withGridPlacement(columnStart: 3, columnSpan: 2, rowStart: 1),
+          // Row 2
+          OpenParenthesisButton(
+            onPressed: _guard(widget.onOpenParen),
+            count: widget.openParenCount,
+          ).withGridPlacement(columnStart: 1, rowStart: 2),
+          CloseParenthesisButton(
+            onPressed: _guard(widget.onCloseParen),
+          ).withGridPlacement(columnStart: 2, rowStart: 2),
+          PercentButton(
+            onPressed: _guard(widget.onPercent),
+          ).withGridPlacement(columnStart: 3, rowStart: 2),
+          // Row 2~6, Col 4: StandardOperators
+          StandardOperators(
+            onDivide: _guard(widget.onDivide),
+            onMultiply: _guard(widget.onMultiply),
+            onSubtract: _guard(widget.onSubtract),
+            onAdd: _guard(widget.onAdd),
+            onEquals: widget.onEquals,
+          ).withGridPlacement(columnStart: 4, rowStart: 2, rowSpan: 5),
+          // Row 1~6, Col 0: HexDigitPad
+          HexDigitPad(
+            onHex: widget.onHex,
+            isEnabled: widget.isHexEnabled && !widget.hasError,
+          ).withGridPlacement(columnStart: 0, rowStart: 1, rowSpan: 6),
+          // Row 3~6, Col 1~3: NumberPad
+          NumberPad(
+            onDigit: widget.onDigit,
+            onDecimal: null, // 程序员模式小数点始终禁用
+            onNegate: _guard(widget.onNegate),
+            maxDigit: widget.maxDigit,
+          ).withGridPlacement(
+            columnStart: 1,
+            rowStart: 3,
+            columnSpan: 3,
+            rowSpan: 4,
+          ),
+        ],
+      ),
     );
   }
 
@@ -205,13 +219,13 @@ class _CalculatorProgrammerRadixOperatorsState
   Widget _buildLeftShiftButton() {
     switch (_shiftType) {
       case ShiftType.arithmetic:
-        return LshButton(onPressed: widget.onLsh);
+        return LshButton(onPressed: _guard(widget.onLsh));
       case ShiftType.logical:
-        return LshLogicalButton(onPressed: widget.onLsh);
+        return LshLogicalButton(onPressed: _guard(widget.onLsh));
       case ShiftType.rotate:
-        return RolButton(onPressed: widget.onRol);
+        return RolButton(onPressed: _guard(widget.onRol));
       case ShiftType.rotateCarry:
-        return RolCarryButton(onPressed: widget.onRolc);
+        return RolCarryButton(onPressed: _guard(widget.onRolc));
     }
   }
 
@@ -219,13 +233,13 @@ class _CalculatorProgrammerRadixOperatorsState
   Widget _buildRightShiftButton() {
     switch (_shiftType) {
       case ShiftType.arithmetic:
-        return RshButton(onPressed: widget.onRsh);
+        return RshButton(onPressed: _guard(widget.onRsh));
       case ShiftType.logical:
-        return RshLogicalButton(onPressed: widget.onRshL);
+        return RshLogicalButton(onPressed: _guard(widget.onRshL));
       case ShiftType.rotate:
-        return RorButton(onPressed: widget.onRor);
+        return RorButton(onPressed: _guard(widget.onRor));
       case ShiftType.rotateCarry:
-        return RorCarryButton(onPressed: widget.onRorc);
+        return RorCarryButton(onPressed: _guard(widget.onRorc));
     }
   }
 }
@@ -237,15 +251,9 @@ class RolButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-        ),
-        child: Icon(CalculatorIcons.rol, size: 20),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      child: const Icon(CalculatorIcons.rol, size: 17),
     );
   }
 }
@@ -257,15 +265,9 @@ class RorButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-        ),
-        child: Icon(CalculatorIcons.ror, size: 20),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      child: const Icon(CalculatorIcons.ror, size: 17),
     );
   }
 }

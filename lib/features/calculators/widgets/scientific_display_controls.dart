@@ -1,17 +1,9 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_layout_grid/flutter_layout_grid.dart';
 
 import '../angle_mode_types.dart';
+import 'shared_buttons.dart';
 
-/// 科学计算器显示控件行
-///
-/// 使用 flutter_layout_grid 实现 1行×6列:
-/// ```
-///    Col 0        Col 1     Col 2     Col 3     Col 4     Col 5
-///   ┌────────────┬─────────┬─────────┬─────────┬─────────┬─────────┐
-///   │ AngleBtns  │  F-E    │         │         │         │         │
-///   └────────────┴─────────┴─────────┴─────────┴─────────┴─────────┘
-/// ```
+/// 科学计算器显示控件行（DEG/RAD/GRAD 与 F-E）
 class ScientificDisplayControls extends StatelessWidget {
   final VoidCallback? onDegree;
   final VoidCallback? onRadian;
@@ -19,6 +11,7 @@ class ScientificDisplayControls extends StatelessWidget {
   final VoidCallback? onFtoE;
   final AngleMode angleMode;
   final bool isFtoEActive;
+  final bool hasError;
 
   const ScientificDisplayControls({
     super.key,
@@ -28,38 +21,54 @@ class ScientificDisplayControls extends StatelessWidget {
     this.onFtoE,
     this.angleMode = AngleMode.degree,
     this.isFtoEActive = false,
+    this.hasError = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return LayoutGrid(
-      columnSizes: [1.fr, 1.fr, 1.fr, 1.fr, 1.fr, 1.fr],
-      rowSizes: [1.fr],
-      columnGap: 4,
-      rowGap: 0,
-      children: [
-        CalculatorScientificAngleButtons(
-          angleMode: angleMode,
-          onDegree: onDegree,
-          onRadian: onRadian,
-          onGrads: onGrads,
-        ).withGridPlacement(columnStart: 0, rowStart: 0),
-        FtoEButton(
-          onPressed: onFtoE,
-          isActive: isFtoEActive,
-        ).withGridPlacement(columnStart: 1, rowStart: 0),
-        // Col 2-5 空
-      ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          const maxSlotWidth = 80.0;
+          final slotWidth = (constraints.maxWidth / 6).clamp(0.0, maxSlotWidth);
+          return Row(
+            children: [
+              SizedBox(
+                width: slotWidth,
+                height: double.infinity,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 1),
+                  child: CalculatorScientificAngleButtons(
+                    angleMode: angleMode,
+                    onDegree: hasError ? null : onDegree,
+                    onRadian: hasError ? null : onRadian,
+                    onGrads: hasError ? null : onGrads,
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: slotWidth,
+                height: double.infinity,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 1),
+                  child: FtoEButton(
+                    onPressed: hasError ? null : onFtoE,
+                    isActive: isFtoEActive,
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
 
-// AngleMode is now imported from angle_mode_types.dart
-
 /// 角度模式切换按钮组
 ///
 /// 循环切换: Degree → Radian → Grads → Degree → ...
-/// 每次只显示当前模式对应的按钮。
 class CalculatorScientificAngleButtons extends StatelessWidget {
   final AngleMode angleMode;
   final VoidCallback? onDegree;
@@ -92,17 +101,13 @@ class DegreeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return SizedBox.expand(
       child: TextButton(
         onPressed: onPressed,
-        style: TextButton.styleFrom(
-          padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-        ),
-        child: Text(
+        style: CalcButtonStyles.subtle(context),
+        child: const Text(
           'DEG',
-          style: TextStyle(fontSize: 14, color: colorScheme.onSurfaceVariant),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
         ),
       ),
     );
@@ -117,17 +122,13 @@ class RadianButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return SizedBox.expand(
       child: TextButton(
         onPressed: onPressed,
-        style: TextButton.styleFrom(
-          padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-        ),
-        child: Text(
+        style: CalcButtonStyles.subtle(context),
+        child: const Text(
           'RAD',
-          style: TextStyle(fontSize: 14, color: colorScheme.onSurfaceVariant),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
         ),
       ),
     );
@@ -142,17 +143,13 @@ class GradsButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return SizedBox.expand(
       child: TextButton(
         onPressed: onPressed,
-        style: TextButton.styleFrom(
-          padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-        ),
-        child: Text(
+        style: CalcButtonStyles.subtle(context),
+        child: const Text(
           'GRAD',
-          style: TextStyle(fontSize: 14, color: colorScheme.onSurfaceVariant),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
         ),
       ),
     );
@@ -172,19 +169,13 @@ class FtoEButton extends StatelessWidget {
     return SizedBox.expand(
       child: TextButton(
         onPressed: onPressed,
-        style: TextButton.styleFrom(
-          padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-        ),
+        style: CalcButtonStyles.subtle(context),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
+            const Text(
               'F-E',
-              style: TextStyle(
-                fontSize: 14,
-                color: colorScheme.onSurfaceVariant,
-              ),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
             ),
             Container(
               height: 3,

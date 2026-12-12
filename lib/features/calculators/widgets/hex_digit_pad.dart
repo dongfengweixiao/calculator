@@ -1,24 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_layout_grid/flutter_layout_grid.dart';
 
+import 'shared_buttons.dart';
+
 /// 十六进制数字键盘 (A-F)
-///
-/// 使用 flutter_layout_grid 实现 6行×1列:
-/// ```
-///   ┌─────────┐
-///   │    A     │
-///   ├─────────┤
-///   │    B     │
-///   ├─────────┤
-///   │    C     │
-///   ├─────────┤
-///   │    D     │
-///   ├─────────┤
-///   │    E     │
-///   ├─────────┤
-///   │    F     │
-///   └─────────┘
-/// ```
 class HexDigitPad extends StatelessWidget {
   final void Function(String hex)? onHex;
   final bool isEnabled;
@@ -30,7 +15,7 @@ class HexDigitPad extends StatelessWidget {
     return LayoutGrid(
       columnSizes: [1.fr],
       rowSizes: [1.fr, 1.fr, 1.fr, 1.fr, 1.fr, 1.fr],
-      rowGap: 4,
+      rowGap: 2,
       children: [
         HexButton(
           label: 'A',
@@ -61,7 +46,7 @@ class HexDigitPad extends StatelessWidget {
   }
 }
 
-/// 十六进制数字按钮
+/// 十六进制数字按钮（使用微软计算器数字键样式）
 class HexButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -70,14 +55,12 @@ class HexButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-        ),
-        child: Text(label, style: const TextStyle(fontSize: 20)),
+    return CalcButton(
+      onPressed: onPressed,
+      variant: CalcButtonVariant.number,
+      child: Text(
+        label,
+        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
       ),
     );
   }

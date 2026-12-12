@@ -75,4 +75,193 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get copyrightNotice => 'Copyright by Dee HY - all rights reserved.';
+
+  @override
+  String get appTitle => 'Calculator';
+
+  @override
+  String get calculatorCategory => 'Calculator';
+
+  @override
+  String get converterCategory => 'Converter';
+
+  @override
+  String get standardMode => 'Standard';
+
+  @override
+  String get scientificMode => 'Scientific';
+
+  @override
+  String get programmerMode => 'Programmer';
+
+  @override
+  String get dateCalculationMode => 'Date calculation';
+
+  @override
+  String get volumeConverter => 'Volume';
+
+  @override
+  String get lengthConverter => 'Length';
+
+  @override
+  String get weightConverter => 'Weight and mass';
+
+  @override
+  String get temperatureConverter => 'Temperature';
+
+  @override
+  String get energyConverter => 'Energy';
+
+  @override
+  String get areaConverter => 'Area';
+
+  @override
+  String get speedConverter => 'Speed';
+
+  @override
+  String get timeConverter => 'Time';
+
+  @override
+  String get powerConverter => 'Power';
+
+  @override
+  String get dataConverter => 'Data';
+
+  @override
+  String get pressureConverter => 'Pressure';
+
+  @override
+  String get angleConverter => 'Angle';
+
+  @override
+  String get historyTab => 'History';
+
+  @override
+  String get memoryTab => 'Memory';
+
+  @override
+  String get noHistoryYet => 'There\'s no history yet.';
+
+  @override
+  String get nothingInMemory => 'There\'s nothing saved in memory.';
+
+  @override
+  String get clearAllHistory => 'Clear all history';
+
+  @override
+  String get clearAllMemory => 'Clear all memory';
+
+  @override
+  String get copy => 'Copy';
+
+  @override
+  String get paste => 'Paste';
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String get keepOnTop => 'Keep on top';
+
+  @override
+  String get backToFullView => 'Back to full view';
+
+  @override
+  String get openNavigation => 'Open navigation';
+
+  @override
+  String get trigonometry => 'Trigonometry';
+
+  @override
+  String get function => 'Function';
+
+  @override
+  String get bitwise => 'Bitwise';
+
+  @override
+  String get bitShift => 'Bit shift';
+
+  @override
+  String get arithmeticShift => 'Arithmetic shift';
+
+  @override
+  String get logicalShift => 'Logical shift';
+
+  @override
+  String get rotateCircularShift => 'Rotate circular shift';
+
+  @override
+  String get rotateCarryShift => 'Rotate through carry circular shift';
+
+  @override
+  String get aboutEqualTo => 'About equal to';
+
+  @override
+  String get differenceBetweenDates => 'Difference between dates';
+
+  @override
+  String get addOrSubtractDays => 'Add or subtract days';
+
+  @override
+  String get fromDate => 'From';
+
+  @override
+  String get toDate => 'To';
+
+  @override
+  String get difference => 'Difference';
+
+  @override
+  String get sameDates => 'Same dates';
+
+  @override
+  String get add => 'Add';
+
+  @override
+  String get subtract => 'Subtract';
+
+  @override
+  String get years => 'Years';
+
+  @override
+  String get months => 'Months';
+
+  @override
+  String get days => 'Days';
+
+  @override
+  String get dateLabel => 'Date';
+
+  @override
+  String get dateOutOfBounds => 'Date out of range';
+
+  @override
+  String get unitYearSingular => 'year';
+
+  @override
+  String get unitYearPlural => 'years';
+
+  @override
+  String get unitMonthSingular => 'month';
+
+  @override
+  String get unitMonthPlural => 'months';
+
+  @override
+  String get unitWeekSingular => 'week';
+
+  @override
+  String get unitWeekPlural => 'weeks';
+
+  @override
+  String get unitDaySingular => 'day';
+
+  @override
+  String get unitDayPlural => 'days';
+
+  @override
+  String get fullKeypad => 'Full keypad';
+
+  @override
+  String get bitTogglingKeypad => 'Bit toggling keypad';
 }

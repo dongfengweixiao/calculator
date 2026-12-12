@@ -18,5 +18,8 @@ extension BuildContextX on BuildContext {
 
   bool get smallWindow => mediaQuerySize.width < kMasterDetailBreakPoint;
   bool get wideWindow => mediaQuerySize.width < kAdaptivContainerBreakPoint;
-  bool get showMasterPanel => mediaQuerySize.width > kMasterDetailBreakPoint;
+  // Matches Microsoft Calculator's LeftMinimal NavigationView:
+  // navigation pane is always an overlay drawer so wide windows can dock
+  // the History/Memory panel on the right.
+  bool get showMasterPanel => false;
 }

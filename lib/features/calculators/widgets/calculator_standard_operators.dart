@@ -46,6 +46,12 @@ class CalculatorStandardOperators extends StatelessWidget {
   final VoidCallback? onAdd;
   final VoidCallback? onEquals;
 
+  /// 是否处于错误状态（禁用运算符、函数、小数点与正负号）
+  final bool hasError;
+
+  /// 紧凑置顶模式（高度不足时隐藏 % 与 1/x, x², √x 行，与微软计算器一致）
+  final bool hideStandardFunctions;
+
   const CalculatorStandardOperators({
     super.key,
     this.onPercent,
@@ -63,64 +69,126 @@ class CalculatorStandardOperators extends StatelessWidget {
     this.onSubtract,
     this.onAdd,
     this.onEquals,
+    this.hasError = false,
+    this.hideStandardFunctions = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return LayoutGrid(
-      columnSizes: [1.fr, 1.fr, 1.fr, 1.fr],
-      rowSizes: [1.fr, 1.fr, 1.fr, 1.fr, 1.fr, 1.fr],
-      columnGap: 4,
-      rowGap: 4,
-      children: [
-        // Row 0: StandardDisplayControls (spans 4 columns)
-        StandardDisplayControls(
-          onPercent: onPercent,
-          onClearEntry: onClearEntry,
-          onClear: onClear,
-          onBackspace: onBackspace,
-        ).withGridPlacement(
-          columnStart: 0,
-          columnSpan: 4,
-          rowStart: 0,
-          rowSpan: 1,
+    final opDivide = hasError ? null : onDivide;
+    final opMultiply = hasError ? null : onMultiply;
+    final opSubtract = hasError ? null : onSubtract;
+    final opAdd = hasError ? null : onAdd;
+    final opPercent = hasError ? null : onPercent;
+    final opReciprocal = hasError ? null : onReciprocal;
+    final opSquare = hasError ? null : onSquare;
+    final opSquareRoot = hasError ? null : onSquareRoot;
+    final opDecimal = hasError ? null : onDecimal;
+    final opNegate = hasError ? null : onNegate;
+
+    if (hideStandardFunctions) {
+      // 紧凑置顶模式：5行×4列（首行为 CE, C, ⌫, ÷，下方为数字键盘与 ×, −, +, =）
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(4, 2, 4, 4),
+        child: LayoutGrid(
+          columnSizes: [1.fr, 1.fr, 1.fr, 1.fr],
+          rowSizes: [1.fr, 1.fr, 1.fr, 1.fr, 1.fr],
+          columnGap: 2,
+          rowGap: 2,
+          children: [
+            ClearEntryButton(
+              onPressed: onClearEntry,
+            ).withGridPlacement(columnStart: 0, rowStart: 0),
+            ClearButton(
+              onPressed: onClear,
+            ).withGridPlacement(columnStart: 1, rowStart: 0),
+            BackSpaceButton(
+              onPressed: onBackspace,
+            ).withGridPlacement(columnStart: 2, rowStart: 0),
+            NumberPad(
+              onDigit: onDigit,
+              onDecimal: opDecimal,
+              onNegate: opNegate,
+            ).withGridPlacement(
+              columnStart: 0,
+              columnSpan: 3,
+              rowStart: 1,
+              rowSpan: 4,
+            ),
+            StandardOperators(
+              onDivide: opDivide,
+              onMultiply: opMultiply,
+              onSubtract: opSubtract,
+              onAdd: opAdd,
+              onEquals: onEquals,
+            ).withGridPlacement(
+              columnStart: 3,
+              columnSpan: 1,
+              rowStart: 0,
+              rowSpan: 5,
+            ),
+          ],
         ),
-        // Row 1, Col 0-2: StandardFunctions
-        StandardFunctions(
-          onReciprocal: onReciprocal,
-          onSquare: onSquare,
-          onSquareRoot: onSquareRoot,
-        ).withGridPlacement(
-          columnStart: 0,
-          columnSpan: 3,
-          rowStart: 1,
-          rowSpan: 1,
-        ),
-        // Row 2-5, Col 0-2: NumberPad
-        NumberPad(
-          onDigit: onDigit,
-          onDecimal: onDecimal,
-          onNegate: onNegate,
-        ).withGridPlacement(
-          columnStart: 0,
-          columnSpan: 3,
-          rowStart: 2,
-          rowSpan: 4,
-        ),
-        // Row 1-5, Col 3: StandardOperators
-        StandardOperators(
-          onDivide: onDivide,
-          onMultiply: onMultiply,
-          onSubtract: onSubtract,
-          onAdd: onAdd,
-          onEquals: onEquals,
-        ).withGridPlacement(
-          columnStart: 3,
-          columnSpan: 1,
-          rowStart: 1,
-          rowSpan: 5,
-        ),
-      ],
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 2, 4, 4),
+      child: LayoutGrid(
+        columnSizes: [1.fr, 1.fr, 1.fr, 1.fr],
+        rowSizes: [1.fr, 1.fr, 1.fr, 1.fr, 1.fr, 1.fr],
+        columnGap: 2,
+        rowGap: 2,
+        children: [
+          // Row 0: StandardDisplayControls (spans 4 columns)
+          StandardDisplayControls(
+            onPercent: opPercent,
+            onClearEntry: onClearEntry,
+            onClear: onClear,
+            onBackspace: onBackspace,
+          ).withGridPlacement(
+            columnStart: 0,
+            columnSpan: 4,
+            rowStart: 0,
+            rowSpan: 1,
+          ),
+          // Row 1, Col 0-2: StandardFunctions
+          StandardFunctions(
+            onReciprocal: opReciprocal,
+            onSquare: opSquare,
+            onSquareRoot: opSquareRoot,
+          ).withGridPlacement(
+            columnStart: 0,
+            columnSpan: 3,
+            rowStart: 1,
+            rowSpan: 1,
+          ),
+          // Row 2-5, Col 0-2: NumberPad
+          NumberPad(
+            onDigit: onDigit,
+            onDecimal: opDecimal,
+            onNegate: opNegate,
+          ).withGridPlacement(
+            columnStart: 0,
+            columnSpan: 3,
+            rowStart: 2,
+            rowSpan: 4,
+          ),
+          // Row 1-5, Col 3: StandardOperators
+          StandardOperators(
+            onDivide: opDivide,
+            onMultiply: opMultiply,
+            onSubtract: opSubtract,
+            onAdd: opAdd,
+            onEquals: onEquals,
+          ).withGridPlacement(
+            columnStart: 3,
+            columnSpan: 1,
+            rowStart: 1,
+            rowSpan: 5,
+          ),
+        ],
+      ),
     );
   }
 }

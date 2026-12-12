@@ -1,11 +1,29 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_it/flutter_it.dart';
 import 'package:safe_change_notifier/safe_change_notifier.dart';
 import 'package:wincalc_engine/wincalc_engine.dart';
+import 'package:window_manager/window_manager.dart';
 
+import '../../app/window_size_to_settings_listener.dart';
+import '../../app_config.dart';
 import '../../core/services/calculator_service.dart';
 import 'angle_mode_types.dart';
 import 'radix_types.dart';
 import 'trig_types.dart';
 import 'word_size_types.dart';
+
+/// 单条历史记录数据（保留引擎原始索引，便于按倒序展示后精准加载/删除）
+class CalculatorHistoryEntry {
+  final int engineIndex;
+  final String expression;
+  final String result;
+
+  const CalculatorHistoryEntry({
+    required this.engineIndex,
+    required this.expression,
+    required this.result,
+  });
+}
 
 /// 计算器 Model
 ///
@@ -16,9 +34,13 @@ class CalculatorModel extends SafeChangeNotifier {
   CalculatorModel({required CalculatorService service}) : _service = service {
     _service.initialize();
     _service.setMode(CalculatorMode.standard);
+    _refresh();
   }
 
   final CalculatorService _service;
+
+  CalculatorMode _currentMode = CalculatorMode.standard;
+  CalculatorMode get currentMode => _currentMode;
 
   String _display = '0';
   String get display => _display;
@@ -28,6 +50,9 @@ class CalculatorModel extends SafeChangeNotifier {
 
   bool _hasError = false;
   bool get hasError => _hasError;
+
+  bool _isInputEmpty = true;
+  bool get isInputEmpty => _isInputEmpty;
 
   String _hexValue = '0';
   String get hexValue => _hexValue;
@@ -40,6 +65,9 @@ class CalculatorModel extends SafeChangeNotifier {
 
   String _binValue = '0';
   String get binValue => _binValue;
+
+  String _rawBinary64 = '0' * 64;
+  String get rawBinary64 => _rawBinary64;
 
   RadixType _selectedRadix = RadixType.dec;
   RadixType get selectedRadix => _selectedRadix;
@@ -59,21 +87,41 @@ class CalculatorModel extends SafeChangeNotifier {
   bool _isFtoEActive = false;
   bool get isFtoEActive => _isFtoEActive;
 
+  List<CalculatorHistoryEntry> _historyItems = const [];
+  List<CalculatorHistoryEntry> get historyItems => _historyItems;
+
+  List<String> _memoryItems = const [];
+  List<String> get memoryItems => _memoryItems;
+  bool get hasMemory => _memoryItems.isNotEmpty;
+
+  bool _isAlwaysOnTop = false;
+  bool get isAlwaysOnTop => _isAlwaysOnTop;
+  Size? _savedNormalSize;
+
+  /// Optional callback invoked by Ctrl+H shortcut to toggle narrow history sheet
+  VoidCallback? onToggleHistoryPanel;
+
   void _refresh() {
     _display = _service.getPrimaryDisplay();
     _expression = _service.getExpression();
     _hasError = _service.hasError();
+    _isInputEmpty = _service.isInputEmpty();
+
     // 进制值
     _hexValue = _service.getResultHex();
     _decValue = _service.getResultDec();
     _octValue = _service.getResultOct();
     _binValue = formatBinary(_service.getResultBin());
+    _rawBinary64 = _service.getBinaryDisplay();
+
     // 同步引擎的进制状态
     _selectedRadix = _radixFromEngine(_service.getRadix());
     // 同步括号计数
     _parenCount = _service.getParenthesisCount();
-    // 同步值
-    _value = int.tryParse(_decValue) ?? 0;
+    // 同步字长
+    _wordSize = _wordSizeFromEngine(_service.getWordSize());
+    // 同步整数值（去除千位分隔符）
+    _value = int.tryParse(_decValue.replaceAll(',', '')) ?? 0;
     // 同步角度模式
     final angleType = _service.getAngleType();
     _angleMode = switch (angleType) {
@@ -82,18 +130,99 @@ class CalculatorModel extends SafeChangeNotifier {
       2 => AngleMode.grads,
       _ => AngleMode.degree,
     };
-    // BIN 被选中时，主显示区使用格式化后的二进制字符串
-    if (_selectedRadix == RadixType.bin) {
+    // 程序员模式选中 BIN 时，主显示区使用格式化后的二进制字符串
+    if (_currentMode == CalculatorMode.programmer &&
+        _selectedRadix == RadixType.bin) {
       _display = _binValue;
     }
+
+    // 同步历史记录（最新在最前）
+    final histCount = _service.getHistoryCount();
+    final histList = <CalculatorHistoryEntry>[];
+    for (int i = histCount - 1; i >= 0; i--) {
+      final expr = _service.getHistoryExpressionAt(i) ?? '';
+      final res = _service.getHistoryResultAt(i) ?? '';
+      if (expr.isNotEmpty || res.isNotEmpty) {
+        histList.add(
+          CalculatorHistoryEntry(
+            engineIndex: i,
+            expression: expr,
+            result: res,
+          ),
+        );
+      }
+    }
+    _historyItems = List.unmodifiable(histList);
+
+    // 同步多槽位记忆列表
+    final memCount = _service.getMemoryCount();
+    final memList = <String>[];
+    for (int i = 0; i < memCount; i++) {
+      final val = _service.getMemoryAt(i);
+      if (val != null) {
+        memList.add(val);
+      }
+    }
+    _memoryItems = List.unmodifiable(memList);
+
     notifyListeners();
   }
 
+  static WordSize _wordSizeFromEngine(int value) => switch (value) {
+    3 || 8 => WordSize.byte,
+    2 || 16 => WordSize.word,
+    1 || 32 => WordSize.dword,
+    _ => WordSize.qword,
+  };
+
   /// 设置计算器模式（标准/科学/程序员）
   void setMode(CalculatorMode mode) {
+    if (_isAlwaysOnTop && mode != CalculatorMode.standard) {
+      setAlwaysOnTop(false);
+    }
+    _currentMode = mode;
     _service.setMode(mode);
     _refresh();
   }
+
+  /// 切换保持在最前面（紧凑叠加层，仅标准模式）
+  Future<void> setAlwaysOnTop(bool enable) async {
+    if (_isAlwaysOnTop == enable) return;
+    _isAlwaysOnTop = enable;
+    notifyListeners();
+
+    if (!AppConfig.windowManagerImplemented) return;
+
+    WindowSizeToSettingsListener? listener;
+    if (di.isRegistered<WindowSizeToSettingsListener>()) {
+      listener = di<WindowSizeToSettingsListener>();
+    }
+
+    try {
+      if (enable) {
+        listener?.suspendSaving = true;
+        if (await windowManager.isMaximized()) {
+          await windowManager.unmaximize();
+        }
+        _savedNormalSize = await windowManager.getSize();
+        await windowManager.setAlwaysOnTop(true);
+        await windowManager.setMinimumSize(const Size(240, 260));
+        await windowManager.setSize(const Size(320, 394));
+      } else {
+        await windowManager.setAlwaysOnTop(false);
+        await windowManager.setMinimumSize(const Size(320, 500));
+        if (_savedNormalSize != null) {
+          await windowManager.setSize(_savedNormalSize!);
+          _savedNormalSize = null;
+        }
+        listener?.suspendSaving = false;
+      }
+    } catch (_) {
+      listener?.suspendSaving = false;
+    }
+  }
+
+  Future<void> toggleAlwaysOnTop() => setAlwaysOnTop(!_isAlwaysOnTop);
 
   // 数字输入
   void inputDigit(int digit) {
@@ -293,6 +422,12 @@ class CalculatorModel extends SafeChangeNotifier {
 
   void dms() {
     _service.sendCommand(CMD_DMS);
+    _refresh();
+  }
+
+  /// 将度分秒 (DMS) 转换为十进制度 (FuncFlyout 中的 →deg 按钮)
+  void degreesFromDms() {
+    _service.sendCommand(CMD_DEGREES);
     _refresh();
   }
 
@@ -518,6 +653,99 @@ class CalculatorModel extends SafeChangeNotifier {
 
   void memoryStore() {
     _service.memoryStore();
+    _refresh();
+  }
+
+  void memoryRecallAt(int index) {
+    _service.memoryRecallAt(index);
+    _refresh();
+  }
+
+  void memoryAddAt(int index) {
+    _service.memoryAddAt(index);
+    _refresh();
+  }
+
+  void memorySubtractAt(int index) {
+    _service.memorySubtractAt(index);
+    _refresh();
+  }
+
+  void memoryClearAt(int index) {
+    _service.memoryClearAt(index);
+    _refresh();
+  }
+
+  // 历史记录操作
+  void loadHistoryAt(int engineIndex) {
+    _service.loadHistoryAt(engineIndex);
+    _refresh();
+  }
+
+  void removeHistoryAt(int engineIndex) {
+    _service.removeHistoryAt(engineIndex);
+    _refresh();
+  }
+
+  void clearHistory() {
+    _service.clearHistory();
+    _refresh();
+  }
+
+  // 剪贴板复制/粘贴
+  Future<void> copyToClipboard([String? overrideValue]) async {
+    final text = overrideValue ?? _display;
+    await Clipboard.setData(ClipboardData(text: text));
+  }
+
+  Future<void> pasteFromClipboard() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final raw = data?.text?.trim();
+    if (raw == null || raw.isEmpty) return;
+    pasteText(raw);
+  }
+
+  /// 将文本内容按微软计算器逻辑逐字符输入引擎
+  void pasteText(String text) {
+    final cleaned = text.replaceAll(',', '').replaceAll(' ', '').trim();
+    if (cleaned.isEmpty) return;
+
+    var isNegative = false;
+    var index = 0;
+    if (cleaned.startsWith('-')) {
+      isNegative = true;
+      index = 1;
+    } else if (cleaned.startsWith('+')) {
+      index = 1;
+    }
+
+    var fedAny = false;
+    for (int i = index; i < cleaned.length; i++) {
+      final ch = cleaned[i].toUpperCase();
+      final code = ch.codeUnitAt(0);
+      if (code >= 48 && code <= 57) {
+        final d = code - 48;
+        if (_currentMode == CalculatorMode.programmer) {
+          if (_selectedRadix == RadixType.bin && d > 1) continue;
+          if (_selectedRadix == RadixType.oct && d > 7) continue;
+        }
+        _service.sendCommand(CMD_0 + d);
+        fedAny = true;
+      } else if (ch == '.' && _currentMode != CalculatorMode.programmer) {
+        _service.sendCommand(CMD_DECIMAL);
+        fedAny = true;
+      } else if (_currentMode == CalculatorMode.programmer &&
+          _selectedRadix == RadixType.hex &&
+          code >= 65 &&
+          code <= 70) {
+        final hexCmds = [CMD_A, CMD_B, CMD_C, CMD_D, CMD_E, CMD_F];
+        _service.sendCommand(hexCmds[code - 65]);
+        fedAny = true;
+      }
+    }
+    if (fedAny && isNegative) {
+      _service.sendCommand(CMD_NEGATE);
+    }
     _refresh();
   }
 

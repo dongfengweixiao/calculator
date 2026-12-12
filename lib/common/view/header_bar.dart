@@ -1,24 +1,28 @@
 import 'package:flutter_it/flutter_it.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:window_manager/window_manager.dart';
 
-import '../../app/app_model.dart';
 import '../../app/view/routing_manager.dart';
 import '../../extensions/build_context_x.dart';
 import '../../extensions/target_platform_x.dart';
+import '../../l10n/l10n.dart';
 import 'global_keys.dart';
-import 'icons.dart';
 import 'nav_back_button.dart';
-import 'ui_constants.dart';
 
 enum HeaderBarStyle { normal, undecorated, hidden }
 
+/// 页面顶部模式导航栏（位于 32px 独立窗口标题栏下方，高度 48px）
+///
+/// 负责展示汉堡菜单/返回按钮、当前模式标题（如「标准」「科学」「设置」）、
+/// 标题旁按钮（如标准模式的置顶按钮）以及右侧页面动作（如窄屏历史按钮）。
+/// 不再包含窗口最小化/最大化/关闭按钮（已独立至顶层 AppTitleBar）。
 class HeaderBar extends StatelessWidget
     with WatchItMixin
     implements PreferredSizeWidget {
   const HeaderBar({
     super.key,
     this.title,
+    this.titleTrailing,
+    this.leadingOverride,
     this.actions,
     this.style = HeaderBarStyle.normal,
     this.titleSpacing = 0,
@@ -27,9 +31,12 @@ class HeaderBar extends StatelessWidget
     required this.adaptive,
     this.includeBackButton = true,
     this.includeSidebarButton = true,
+    this.compact = false,
   });
 
   final Widget? title;
+  final Widget? titleTrailing;
+  final Widget? leadingOverride;
   final List<Widget>? actions;
   final HeaderBarStyle style;
   final double? titleSpacing;
@@ -38,6 +45,9 @@ class HeaderBar extends StatelessWidget
   final bool adaptive;
   final bool includeBackButton;
   final bool includeSidebarButton;
+  final bool compact;
+
+  static const double _pageHeaderHeight = 48.0;
 
   @override
   Widget build(BuildContext context) {
@@ -50,92 +60,89 @@ class HeaderBar extends StatelessWidget
         ? watchPropertyValue((RoutingManager m) => m.canPop)
         : false;
 
-    if (useSidebarButton &&
+    if (leadingOverride != null) {
+      leading = leadingOverride;
+    } else if (useBackButton && canPop) {
+      leading = const NavBackButton();
+    } else if (useSidebarButton &&
         !context.showMasterPanel &&
         masterScaffoldKey.currentState?.isDrawerOpen == false) {
       leading = const SidebarButton();
     } else {
-      if (useBackButton && canPop) {
-        leading = const NavBackButton();
-      } else {
-        leading = isMobile ? const SizedBox(width: 60) : null;
-      }
+      leading = isMobile ? const SizedBox(width: 60) : null;
     }
 
     if (isMobile) {
       return AppBar(
         backgroundColor: backgroundColor,
         titleSpacing: titleSpacing,
-        centerTitle: true,
-        title: title ?? const Text(''),
+        centerTitle: false,
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (title != null) Flexible(child: title!),
+            if (titleTrailing != null) ...[
+              const SizedBox(width: 6),
+              titleTrailing!,
+            ],
+          ],
+        ),
         actions: actions,
         foregroundColor: foregroundColor,
         automaticallyImplyLeading: includeBackButton,
       );
     }
 
-    var theStyle = style;
-    if (adaptive) {
-      theStyle = watchPropertyValue((AppModel m) => m.showWindowControls)
-          ? HeaderBarStyle.normal
-          : HeaderBarStyle.undecorated;
-    }
-
-    if (theStyle == HeaderBarStyle.hidden) {
+    if (style == HeaderBarStyle.hidden) {
       return const SizedBox.shrink();
     }
 
     final bgColor = backgroundColor ?? context.theme.scaffoldBackgroundColor;
     final fgColor = foregroundColor ?? context.colorScheme.onSurface;
-    final showControls =
-        theStyle == HeaderBarStyle.normal && (isWindows || isLinux);
+    final barHeight = compact ? 36.0 : _pageHeaderHeight;
 
     return Material(
       color: bgColor,
       child: SizedBox(
-        height: kTitleBarHeight,
+        height: barHeight,
         child: Row(
           children: [
-            if (isMacOS && !context.showMasterPanel) const SizedBox(width: 72),
-            if (leading != null && !(!context.showMasterPanel && isMacOS))
+            if (leading != null)
               Padding(
-                padding: const EdgeInsets.only(left: 8),
+                padding: const EdgeInsets.only(left: 4),
                 child: leading,
               ),
             Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onDoubleTap: () async {
-                  if (await windowManager.isMaximized()) {
-                    await windowManager.unmaximize();
-                  } else {
-                    await windowManager.maximize();
-                  }
-                },
-                child: DragToMoveArea(
-                  child: Container(
-                    alignment: Alignment.centerLeft,
-                    padding: EdgeInsets.symmetric(
-                      horizontal: titleSpacing ?? 12,
-                    ).add(const EdgeInsets.only(left: 12)),
-                    child: DefaultTextStyle(
-                      style:
-                          context.textTheme.titleMedium?.copyWith(
+              child: Container(
+                alignment: Alignment.centerLeft,
+                padding: EdgeInsets.only(
+                  left: (titleSpacing ?? 0) + 6,
+                  right: 8,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (title != null)
+                      Flexible(
+                        child: DefaultTextStyle(
+                          style: TextStyle(
                             color: fgColor,
-                            fontWeight: FontWeight.w500,
-                          ) ??
-                          TextStyle(color: fgColor, fontSize: 16),
-                      overflow: TextOverflow.ellipsis,
-                      child: title ?? const SizedBox.shrink(),
-                    ),
-                  ),
+                            fontSize: 20,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                          child: title!,
+                        ),
+                      ),
+                    if (titleTrailing != null) ...[
+                      const SizedBox(width: 8),
+                      titleTrailing!,
+                    ],
+                  ],
                 ),
               ),
             ),
-            if ((!context.showMasterPanel && isMacOS) && leading != null)
-              Padding(padding: const EdgeInsets.only(left: 10), child: leading),
             ...?actions,
-            if (showControls) _DesktopWindowControls(foregroundColor: fgColor),
           ],
         ),
       ),
@@ -147,134 +154,8 @@ class HeaderBar extends StatelessWidget
     0,
     style == HeaderBarStyle.hidden
         ? 0
-        : (isMobile ? kToolbarHeight : kTitleBarHeight),
+        : (isMobile ? kToolbarHeight : (compact ? 36.0 : _pageHeaderHeight)),
   );
-}
-
-class _DesktopWindowControls extends StatefulWidget {
-  const _DesktopWindowControls({required this.foregroundColor});
-
-  final Color foregroundColor;
-
-  @override
-  State<_DesktopWindowControls> createState() => _DesktopWindowControlsState();
-}
-
-class _DesktopWindowControlsState extends State<_DesktopWindowControls>
-    with WindowListener {
-  bool _isMaximized = false;
-
-  @override
-  void initState() {
-    super.initState();
-    windowManager.addListener(this);
-    _syncMaximized();
-  }
-
-  @override
-  void dispose() {
-    windowManager.removeListener(this);
-    super.dispose();
-  }
-
-  Future<void> _syncMaximized() async {
-    final maximized = await windowManager.isMaximized();
-    if (mounted) {
-      setState(() => _isMaximized = maximized);
-    }
-  }
-
-  @override
-  void onWindowMaximize() {
-    if (mounted) setState(() => _isMaximized = true);
-  }
-
-  @override
-  void onWindowUnmaximize() {
-    if (mounted) setState(() => _isMaximized = false);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _WindowControlButton(
-          icon: Icons.minimize_rounded,
-          foregroundColor: widget.foregroundColor,
-          onPressed: () => windowManager.minimize(),
-        ),
-        _WindowControlButton(
-          icon: _isMaximized
-              ? Icons.filter_none_rounded
-              : Icons.crop_square_rounded,
-          iconSize: _isMaximized ? 14 : 16,
-          foregroundColor: widget.foregroundColor,
-          onPressed: () async {
-            if (_isMaximized) {
-              await windowManager.unmaximize();
-            } else {
-              await windowManager.maximize();
-            }
-          },
-        ),
-        _WindowControlButton(
-          icon: Icons.close_rounded,
-          foregroundColor: widget.foregroundColor,
-          isClose: true,
-          onPressed: () => windowManager.close(),
-        ),
-      ],
-    );
-  }
-}
-
-class _WindowControlButton extends StatefulWidget {
-  const _WindowControlButton({
-    required this.icon,
-    required this.foregroundColor,
-    required this.onPressed,
-    this.isClose = false,
-    this.iconSize = 16,
-  });
-
-  final IconData icon;
-  final Color foregroundColor;
-  final VoidCallback onPressed;
-  final bool isClose;
-  final double iconSize;
-
-  @override
-  State<_WindowControlButton> createState() => _WindowControlButtonState();
-}
-
-class _WindowControlButtonState extends State<_WindowControlButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final hoverBg = widget.isClose
-        ? const Color(0xFFE81123)
-        : widget.foregroundColor.withValues(alpha: 0.08);
-    final iconColor = widget.isClose && _hovered
-        ? Colors.white
-        : widget.foregroundColor;
-
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.onPressed,
-        child: Container(
-          width: 46,
-          height: kTitleBarHeight,
-          color: _hovered ? hoverBg : Colors.transparent,
-          alignment: Alignment.center,
-          child: Icon(widget.icon, size: widget.iconSize, color: iconColor),
-        ),
-      ),
-    );
-  }
 }
 
 class SidebarButton extends StatelessWidget {
@@ -282,9 +163,13 @@ class SidebarButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final iconSize = context.theme.iconTheme.size ?? 24.0;
     return Center(
       child: IconButton(
+        tooltip: context.l10n.openNavigation,
+        style: IconButton.styleFrom(
+          fixedSize: const Size(40, 36),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+        ),
         onPressed: () {
           if (isMacOS) {
             masterScaffoldKey.currentState?.openEndDrawer();
@@ -292,9 +177,7 @@ class SidebarButton extends StatelessWidget {
             masterScaffoldKey.currentState?.openDrawer();
           }
         },
-        icon: Iconz.sidebar == Iconz.materialSidebar
-            ? Transform.flip(flipX: true, child: Icon(Iconz.materialSidebar))
-            : Icon(Iconz.sidebar, size: iconSize),
+        icon: const Icon(Icons.menu_rounded, size: 18),
       ),
     );
   }

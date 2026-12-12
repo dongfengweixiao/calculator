@@ -1,93 +1,97 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_layout_grid/flutter_layout_grid.dart';
 
-import 'shared_buttons.dart';
+import '../../../l10n/l10n.dart';
 import '../word_size_types.dart';
+import 'shared_buttons.dart';
 import 'word_size_button.dart';
 
 /// 键盘模式
 enum KeypadMode { fullKeypad, bitFlip }
 
-/// 程序员计算器内存控件行
-///
-/// 使用 flutter_layout_grid 实现 1行×5列:
-/// ```
-///    Col 0      Col 1     Col 2~3       Col 4     Col 5
-///   ┌────────┬────────┬──────────────┬────────┬────────┐
-///   │  Full  │  Bit   │   QWORD      │   MS   │   M▾   │
-///   │ Keypad │  Flip  │  (占2列)     │        │        │
-///   └────────┴────────┴──────────────┴────────┴────────┘
-/// ```
-class ProgrammerMemoryControls extends StatefulWidget {
-  final KeypadMode initialMode;
+/// 程序员计算器控制栏（全键盘/位切换、字长 QWORD/DWORD/WORD/BYTE、MS、M▾）
+class ProgrammerMemoryControls extends StatelessWidget {
+  final KeypadMode mode;
+  final WordSize wordSize;
   final ValueChanged<KeypadMode>? onModeChanged;
   final ValueChanged<WordSize>? onWordSizeChanged;
   final VoidCallback? onMemoryStore;
   final VoidCallback? onMemory;
+  final bool hasMemory;
+  final bool hasError;
+  final bool showMemoryPanelButton;
 
   const ProgrammerMemoryControls({
     super.key,
-    this.initialMode = KeypadMode.fullKeypad,
+    this.mode = KeypadMode.fullKeypad,
+    this.wordSize = WordSize.qword,
     this.onModeChanged,
     this.onWordSizeChanged,
     this.onMemoryStore,
     this.onMemory,
+    this.hasMemory = false,
+    this.hasError = false,
+    this.showMemoryPanelButton = true,
   });
 
   @override
-  State<ProgrammerMemoryControls> createState() =>
-      _ProgrammerMemoryControlsState();
-}
-
-class _ProgrammerMemoryControlsState extends State<ProgrammerMemoryControls> {
-  late KeypadMode _mode;
-
-  @override
-  void initState() {
-    super.initState();
-    _mode = widget.initialMode;
-  }
-
-  void _selectMode(KeypadMode mode) {
-    if (_mode == mode) return;
-    setState(() => _mode = mode);
-    widget.onModeChanged?.call(mode);
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return LayoutGrid(
-      columnSizes: [1.fr, 1.fr, 1.fr, 1.fr, 1.fr, 1.fr],
-      rowSizes: [1.fr],
-      columnGap: 4,
-      rowGap: 0,
-      children: [
-        FullKeypadButton(
-          isSelected: _mode == KeypadMode.fullKeypad,
-          onPressed: () => _selectMode(KeypadMode.fullKeypad),
-        ).withGridPlacement(columnStart: 0, rowStart: 0),
-        BitFlipModeButton(
-          isSelected: _mode == KeypadMode.bitFlip,
-          onPressed: () => _selectMode(KeypadMode.bitFlip),
-        ).withGridPlacement(columnStart: 1, rowStart: 0),
-        WordSizeButton(
-          onChanged: widget.onWordSizeChanged,
-        ).withGridPlacement(columnStart: 2, rowStart: 0, columnSpan: 2),
-        MemStoreButton(
-          onPressed: widget.onMemoryStore,
-        ).withGridPlacement(columnStart: 4, rowStart: 0),
-        MemoryPanelButton(
-          onPressed: widget.onMemory,
-        ).withGridPlacement(columnStart: 5, rowStart: 0),
-      ],
+    final l10n = context.l10n;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Row(
+        children: [
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 64),
+              child: Tooltip(
+                message: l10n.fullKeypad,
+                child: FullKeypadButton(
+                  isSelected: mode == KeypadMode.fullKeypad,
+                  onPressed: () => onModeChanged?.call(KeypadMode.fullKeypad),
+                ),
+              ),
+            ),
+          ),
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 64),
+              child: Tooltip(
+                message: l10n.bitTogglingKeypad,
+                child: BitFlipModeButton(
+                  isSelected: mode == KeypadMode.bitFlip,
+                  onPressed: () => onModeChanged?.call(KeypadMode.bitFlip),
+                ),
+              ),
+            ),
+          ),
+          const Spacer(),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 76, maxWidth: 96),
+            child: WordSizeButton(
+              currentSize: wordSize,
+              onChanged: hasError ? null : onWordSizeChanged,
+            ),
+          ),
+          const Spacer(),
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 64),
+              child: MemStoreButton(
+                onPressed: hasError ? null : onMemoryStore,
+              ),
+            ),
+          ),
+          if (showMemoryPanelButton)
+            Flexible(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 64),
+                child: MemoryPanelButton(
+                  onPressed: (hasMemory && !hasError) ? onMemory : null,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
-
-// FullKeypadButton is now imported from shared_buttons.dart
-
-// BitFlipButton is now imported from shared_buttons.dart
-
-// MemStoreButton is now imported from shared_buttons.dart
-
-// MemoryPanelButton is now imported from shared_buttons.dart

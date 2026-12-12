@@ -76,6 +76,8 @@ class CalculatorScientificOperators extends StatefulWidget {
   final VoidCallback? onClearEntry;
   final VoidCallback? onBackspace;
   final String result;
+  final bool hasEntry;
+  final bool hasError;
 
   // NumberPad
   final void Function(int digit)? onDigit;
@@ -124,6 +126,8 @@ class CalculatorScientificOperators extends StatefulWidget {
     this.onClearEntry,
     this.onBackspace,
     this.result = '0',
+    this.hasEntry = false,
+    this.hasError = false,
     this.onDigit,
     this.onDecimal,
     this.onNegate,
@@ -148,125 +152,142 @@ class _CalculatorScientificOperatorsState
     widget.onShift?.call();
   }
 
+  /// 点击 2nd 切换后的函数按钮时自动取消 2nd 状态（与微软计算器一致）
+  VoidCallback? _wrapShifted(VoidCallback? fn) {
+    if (fn == null || widget.hasError) return null;
+    return () {
+      fn();
+      if (_isShift) {
+        setState(() => _isShift = false);
+      }
+    };
+  }
+
+  VoidCallback? _guard(VoidCallback? fn) => widget.hasError ? null : fn;
+
   @override
   Widget build(BuildContext context) {
-    return LayoutGrid(
-      columnSizes: [1.fr, 1.fr, 1.fr, 1.fr, 1.fr],
-      rowSizes: [1.fr, 1.fr, 1.fr, 1.fr, 1.fr, 1.fr, 1.fr, 1.fr],
-      columnGap: 4,
-      rowGap: 4,
-      children: [
-        // R0: OperatorPanelRow (spans 5 columns)
-        OperatorPanelRow(
-          onTrigFunctionSelected: widget.onTrigFunctionSelected,
-          onAbs: widget.onAbs,
-          onFloor: widget.onFloor,
-          onCeil: widget.onCeil,
-          onRand: widget.onRand,
-          onDms: widget.onDms,
-          onDegrees: widget.onDegrees,
-        ).withGridPlacement(
-          columnStart: 0,
-          columnSpan: 5,
-          rowStart: 0,
-          rowSpan: 1,
-        ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+      child: LayoutGrid(
+        columnSizes: [1.fr, 1.fr, 1.fr, 1.fr, 1.fr],
+        rowSizes: [1.fr, 1.fr, 1.fr, 1.fr, 1.fr, 1.fr, 1.fr, 1.fr],
+        columnGap: 2,
+        rowGap: 2,
+        children: [
+          // R0: OperatorPanelRow (spans 5 columns)
+          OperatorPanelRow(
+            enabled: !widget.hasError,
+            onTrigFunctionSelected: widget.onTrigFunctionSelected,
+            onAbs: widget.onAbs,
+            onFloor: widget.onFloor,
+            onCeil: widget.onCeil,
+            onRand: widget.onRand,
+            onDms: widget.onDms,
+            onDegrees: widget.onDegrees,
+          ).withGridPlacement(
+            columnStart: 0,
+            columnSpan: 5,
+            rowStart: 0,
+            rowSpan: 1,
+          ),
 
-        // R1, C0: Shift
-        ScientificShiftButton(
-          isSelected: _isShift,
-          onPressed: _toggleShift,
-        ).withGridPlacement(columnStart: 0, rowStart: 1),
-        // R1, C1: Pi
-        PiButton(
-          onPressed: widget.onPi,
-        ).withGridPlacement(columnStart: 1, rowStart: 1),
-        // R1, C2: Euler
-        EulerButton(
-          onPressed: widget.onEuler,
-        ).withGridPlacement(columnStart: 2, rowStart: 1),
-        // R1, C3-C4: Clear/Backspace row
-        ClearBackspaceRow(
-          hasEntry: widget.result != '0',
-          onClear: widget.onClear,
-          onClearEntry: widget.onClearEntry,
-          onBackspace: widget.onBackspace,
-        ).withGridPlacement(columnStart: 3, columnSpan: 2, rowStart: 1),
+          // R1, C0: Shift (2nd)
+          ScientificShiftButton(
+            isSelected: _isShift,
+            onPressed: _guard(_toggleShift),
+          ).withGridPlacement(columnStart: 0, rowStart: 1),
+          // R1, C1: Pi
+          PiButton(
+            onPressed: _guard(widget.onPi),
+          ).withGridPlacement(columnStart: 1, rowStart: 1),
+          // R1, C2: Euler
+          EulerButton(
+            onPressed: _guard(widget.onEuler),
+          ).withGridPlacement(columnStart: 2, rowStart: 1),
+          // R1, C3-C4: Clear/Backspace row
+          ClearBackspaceRow(
+            hasEntry: widget.hasEntry,
+            onClear: widget.onClear,
+            onClearEntry: widget.onClearEntry,
+            onBackspace: widget.onBackspace,
+          ).withGridPlacement(columnStart: 3, columnSpan: 2, rowStart: 1),
 
-        // R2-R7, C0: ScientificFunctions
-        ScientificFunctions(
-          isShift: _isShift,
-          onSquare: widget.onSquare,
-          onSquareRoot: widget.onSquareRoot,
-          onPower: widget.onPower,
-          onPowerOf10: widget.onPowerOf10,
-          onLogBase10: widget.onLogBase10,
-          onLogBaseE: widget.onLogBaseE,
-          onCube: widget.onCube,
-          onCubeRoot: widget.onCubeRoot,
-          onYRoot: widget.onYRoot,
-          onPowerOf2: widget.onPowerOf2,
-          onLogBaseY: widget.onLogBaseY,
-          onPowerOfE: widget.onPowerOfE,
-        ).withGridPlacement(columnStart: 0, rowStart: 2, rowSpan: 6),
+          // R2-R7, C0: ScientificFunctions
+          ScientificFunctions(
+            isShift: _isShift,
+            onSquare: _guard(widget.onSquare),
+            onSquareRoot: _guard(widget.onSquareRoot),
+            onPower: _guard(widget.onPower),
+            onPowerOf10: _guard(widget.onPowerOf10),
+            onLogBase10: _guard(widget.onLogBase10),
+            onLogBaseE: _guard(widget.onLogBaseE),
+            onCube: _wrapShifted(widget.onCube),
+            onCubeRoot: _wrapShifted(widget.onCubeRoot),
+            onYRoot: _wrapShifted(widget.onYRoot),
+            onPowerOf2: _wrapShifted(widget.onPowerOf2),
+            onLogBaseY: _wrapShifted(widget.onLogBaseY),
+            onPowerOfE: _wrapShifted(widget.onPowerOfE),
+          ).withGridPlacement(columnStart: 0, rowStart: 2, rowSpan: 6),
 
-        // R2, C1: Invert (1/x)
-        InvertButton(
-          onPressed: widget.onInvert,
-        ).withGridPlacement(columnStart: 1, rowStart: 2),
-        // R2, C2: Abs (|x|)
-        AbsButton(
-          onPressed: widget.onAbs,
-        ).withGridPlacement(columnStart: 2, rowStart: 2),
-        // R2, C3: Exp
-        ExpButton(
-          onPressed: widget.onExp,
-        ).withGridPlacement(columnStart: 3, rowStart: 2),
-        // R2, C4: Mod
-        ModButton(
-          onPressed: widget.onMod,
-        ).withGridPlacement(columnStart: 4, rowStart: 2),
+          // R2, C1: Invert (1/x)
+          InvertButton(
+            onPressed: _guard(widget.onInvert),
+          ).withGridPlacement(columnStart: 1, rowStart: 2),
+          // R2, C2: Abs (|x|)
+          AbsButton(
+            onPressed: _guard(widget.onAbs),
+          ).withGridPlacement(columnStart: 2, rowStart: 2),
+          // R2, C3: Exp
+          ExpButton(
+            onPressed: _guard(widget.onExp),
+          ).withGridPlacement(columnStart: 3, rowStart: 2),
+          // R2, C4: Mod
+          ModButton(
+            onPressed: _guard(widget.onMod),
+          ).withGridPlacement(columnStart: 4, rowStart: 2),
 
-        // R3, C1: OpenParenthesis
-        OpenParenthesisButton(
-          onPressed: widget.onOpenParenthesis,
-          count: widget.openParenCount,
-        ).withGridPlacement(columnStart: 1, rowStart: 3),
-        // R3, C2: CloseParenthesis
-        CloseParenthesisButton(
-          onPressed: widget.onCloseParenthesis,
-        ).withGridPlacement(columnStart: 2, rowStart: 3),
-        // R3, C3: Factorial
-        FactorialButton(
-          onPressed: widget.onFactorial,
-        ).withGridPlacement(columnStart: 3, rowStart: 3),
+          // R3, C1: OpenParenthesis
+          OpenParenthesisButton(
+            onPressed: _guard(widget.onOpenParenthesis),
+            count: widget.openParenCount,
+          ).withGridPlacement(columnStart: 1, rowStart: 3),
+          // R3, C2: CloseParenthesis
+          CloseParenthesisButton(
+            onPressed: _guard(widget.onCloseParenthesis),
+          ).withGridPlacement(columnStart: 2, rowStart: 3),
+          // R3, C3: Factorial
+          FactorialButton(
+            onPressed: _guard(widget.onFactorial),
+          ).withGridPlacement(columnStart: 3, rowStart: 3),
 
-        // R4-R7, C1-C3: NumberPad
-        NumberPad(
-          onDigit: widget.onDigit,
-          onDecimal: widget.onDecimal,
-          onNegate: widget.onNegate,
-        ).withGridPlacement(
-          columnStart: 1,
-          columnSpan: 3,
-          rowStart: 4,
-          rowSpan: 4,
-        ),
+          // R4-R7, C1-C3: NumberPad
+          NumberPad(
+            onDigit: widget.onDigit,
+            onDecimal: _guard(widget.onDecimal),
+            onNegate: _guard(widget.onNegate),
+          ).withGridPlacement(
+            columnStart: 1,
+            columnSpan: 3,
+            rowStart: 4,
+            rowSpan: 4,
+          ),
 
-        // R3-R7, C4: StandardOperators
-        StandardOperators(
-          onDivide: widget.onDivide,
-          onMultiply: widget.onMultiply,
-          onSubtract: widget.onSubtract,
-          onAdd: widget.onAdd,
-          onEquals: widget.onEquals,
-        ).withGridPlacement(columnStart: 4, rowStart: 3, rowSpan: 5),
-      ],
+          // R3-R7, C4: StandardOperators
+          StandardOperators(
+            onDivide: _guard(widget.onDivide),
+            onMultiply: _guard(widget.onMultiply),
+            onSubtract: _guard(widget.onSubtract),
+            onAdd: _guard(widget.onAdd),
+            onEquals: widget.onEquals,
+          ).withGridPlacement(columnStart: 4, rowStart: 3, rowSpan: 5),
+        ],
+      ),
     );
   }
 }
 
-/// Shift 可切换按钮
+/// Shift 可切换按钮 (2nd)
 class ScientificShiftButton extends StatelessWidget {
   final bool isSelected;
   final VoidCallback? onPressed;
@@ -279,22 +300,12 @@ class ScientificShiftButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-          backgroundColor: isSelected
-              ? colorScheme.primary
-              : colorScheme.surfaceContainerHighest,
-          foregroundColor: isSelected
-              ? colorScheme.onPrimary
-              : colorScheme.onSurfaceVariant,
-        ),
-        child: const Icon(CalculatorIcons.shift, size: 20),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      variant: isSelected
+          ? CalcButtonVariant.accent
+          : CalcButtonVariant.operator,
+      child: const Icon(CalculatorIcons.shift, size: 17),
     );
   }
 }
@@ -307,18 +318,9 @@ class PiButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-          backgroundColor: colorScheme.surfaceContainerHigh,
-          foregroundColor: colorScheme.onSurface,
-        ),
-        child: const Icon(CalculatorIcons.pi, size: 20),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      child: const Icon(CalculatorIcons.pi, size: 17),
     );
   }
 }
@@ -331,25 +333,12 @@ class EulerButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-          backgroundColor: colorScheme.surfaceContainerHigh,
-          foregroundColor: colorScheme.onSurface,
-        ),
-        child: const Text('e', style: TextStyle(fontSize: 18)),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      child: const Text('e', style: TextStyle(fontSize: 16)),
     );
   }
 }
-
-// OpenParenthesisButton is now imported from shared_buttons.dart
-
-// CloseParenthesisButton is now imported from shared_buttons.dart
 
 /// n! 阶乘按钮
 class FactorialButton extends StatelessWidget {
@@ -359,23 +348,12 @@ class FactorialButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-          backgroundColor: colorScheme.surfaceContainerHigh,
-          foregroundColor: colorScheme.onSurface,
-        ),
-        child: const Icon(CalculatorIcons.factorial, size: 20),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      child: const Icon(CalculatorIcons.factorial, size: 17),
     );
   }
 }
-
-// InvertButton is now imported from shared_buttons.dart
 
 /// |x| 绝对值按钮
 class AbsButton extends StatelessWidget {
@@ -385,18 +363,9 @@ class AbsButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;  
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-          backgroundColor: colorScheme.surfaceContainerHigh,
-          foregroundColor: colorScheme.onSurface,
-        ),
-        child: const Icon(CalculatorIcons.absoluteValue, size: 20),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      child: const Icon(CalculatorIcons.absoluteValue, size: 17),
     );
   }
 }
@@ -409,18 +378,9 @@ class ExpButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-          backgroundColor: colorScheme.surfaceContainerHigh,
-          foregroundColor: colorScheme.onSurface,
-        ),
-        child: const Text('exp', style: TextStyle(fontSize: 14)),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      child: const Text('exp', style: TextStyle(fontSize: 13)),
     );
   }
 }
@@ -433,18 +393,9 @@ class ModButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: FilledButton(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: EdgeInsets.zero,
-          backgroundColor: colorScheme.surfaceContainerHigh,
-          foregroundColor: colorScheme.onSurface,
-        ),
-        child: const Text('mod', style: TextStyle(fontSize: 14)),
-      ),
+    return CalcButton(
+      onPressed: onPressed,
+      child: const Text('mod', style: TextStyle(fontSize: 13)),
     );
   }
 }

@@ -354,6 +354,11 @@ class UnitConverterService {
   void sendDecimal() {
     if (!_isInitialized) return;
 
+    if (_switchedActive) {
+      _switchedActive = false;
+      unit_converter_send_command(_converter!, UNIT_CMD_CLEAR);
+    }
+
     unit_converter_send_command(_converter!, UNIT_CMD_DECIMAL);
 
     // Read updated values
@@ -363,6 +368,10 @@ class UnitConverterService {
   /// Send a negate command
   void sendNegate() {
     if (!_isInitialized) return;
+
+    if (_switchedActive) {
+      _switchedActive = false;
+    }
 
     unit_converter_send_command(_converter!, UNIT_CMD_NEGATE);
 
@@ -374,9 +383,43 @@ class UnitConverterService {
   void sendBackspace() {
     if (!_isInitialized) return;
 
+    if (_switchedActive) {
+      _switchedActive = false;
+    }
+
     unit_converter_send_command(_converter!, UNIT_CMD_BACKSPACE);
 
     // Read updated values
+    _readCurrentValues();
+  }
+
+  /// Paste numeric text into the converter
+  void pasteText(String text, {bool allowNegative = false}) {
+    if (!_isInitialized) return;
+    final cleaned = text.replaceAll(',', '').replaceAll(' ', '').trim();
+    if (cleaned.isEmpty) return;
+
+    final isNegative = cleaned.startsWith('-');
+    final start = (isNegative || cleaned.startsWith('+')) ? 1 : 0;
+
+    unit_converter_send_command(_converter!, UNIT_CMD_CLEAR);
+    _switchedActive = false;
+
+    var fedAny = false;
+    for (int i = start; i < cleaned.length; i++) {
+      final ch = cleaned[i];
+      final code = ch.codeUnitAt(0);
+      if (code >= 48 && code <= 57) {
+        unit_converter_send_command(_converter!, code - 48);
+        fedAny = true;
+      } else if (ch == '.') {
+        unit_converter_send_command(_converter!, UNIT_CMD_DECIMAL);
+        fedAny = true;
+      }
+    }
+    if (fedAny && isNegative && allowNegative) {
+      unit_converter_send_command(_converter!, UNIT_CMD_NEGATE);
+    }
     _readCurrentValues();
   }
 

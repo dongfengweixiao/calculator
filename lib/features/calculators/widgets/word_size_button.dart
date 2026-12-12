@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../word_size_types.dart';
+import 'shared_buttons.dart';
 
 /// 位宽文本
 String _wordSizeLabel(WordSize size) => switch (size) {
@@ -10,51 +11,34 @@ String _wordSizeLabel(WordSize size) => switch (size) {
   WordSize.byte => 'BYTE',
 };
 
-/// 位宽切换按钮
+/// 位宽切换按钮（由外部 [currentSize] 驱动，避免状态不同步）
 ///
 /// 点击循环切换: QWORD → DWORD → WORD → BYTE → QWORD
-class WordSizeButton extends StatefulWidget {
-  final WordSize initialSize;
+class WordSizeButton extends StatelessWidget {
+  final WordSize currentSize;
   final ValueChanged<WordSize>? onChanged;
 
   const WordSizeButton({
     super.key,
-    this.initialSize = WordSize.qword,
+    this.currentSize = WordSize.qword,
     this.onChanged,
   });
 
-  @override
-  State<WordSizeButton> createState() => _WordSizeButtonState();
-}
-
-class _WordSizeButtonState extends State<WordSizeButton> {
-  late WordSize _current;
-
-  @override
-  void initState() {
-    super.initState();
-    _current = widget.initialSize;
-  }
-
   void _cycle() {
-    final next = WordSize.values[(_current.index + 1) % WordSize.values.length];
-    setState(() => _current = next);
-    widget.onChanged?.call(next);
+    final next =
+        WordSize.values[(currentSize.index + 1) % WordSize.values.length];
+    onChanged?.call(next);
   }
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return SizedBox.expand(
       child: TextButton(
-        onPressed: _cycle,
-        style: TextButton.styleFrom(
-          padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-        ),
+        onPressed: onChanged != null ? _cycle : null,
+        style: CalcButtonStyles.subtle(context),
         child: Text(
-          _wordSizeLabel(_current),
-          style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
+          _wordSizeLabel(currentSize),
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
         ),
       ),
     );

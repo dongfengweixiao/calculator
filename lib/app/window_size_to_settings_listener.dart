@@ -13,6 +13,9 @@ class WindowSizeToSettingsListener implements WindowListener {
 
   final SharedPreferences _sp;
 
+  /// Temporarily suspend persisting window size (e.g. during Always-on-Top mode).
+  bool suspendSaving = false;
+
   static Future<WindowSizeToSettingsListener> register({
     required SharedPreferences sharedPreferences,
     required WindowManager windowManager,
@@ -28,8 +31,8 @@ class WindowSizeToSettingsListener implements WindowListener {
     } else if (sp.getBool(SPKeys.windowMaximized) ?? false) {
       await wm.maximize();
     } else {
-      final height = sp.getInt(SPKeys.windowHeight) ?? 820;
-      final width = sp.getInt(SPKeys.windowWidth) ?? 950;
+      final height = sp.getInt(SPKeys.windowHeight) ?? 540;
+      final width = sp.getInt(SPKeys.windowWidth) ?? 340;
       await wm.setSize(Size(width.toDouble(), height.toDouble()));
     }
 
@@ -80,9 +83,11 @@ class WindowSizeToSettingsListener implements WindowListener {
   void dispose() => _debounce?.cancel();
   @override
   void onWindowResize() {
+    if (suspendSaving) return;
     if (isLinux) {
       if (_debounce?.isActive ?? false) _debounce?.cancel();
       _debounce = Timer(const Duration(seconds: 5), () {
+        if (suspendSaving) return;
         WindowManager.instance.getSize().then((v) async {
           if (_sp.getBool(SPKeys.saveWindowSize) ?? false) {
             _sp
@@ -96,8 +101,10 @@ class WindowSizeToSettingsListener implements WindowListener {
 
   @override
   void onWindowResized() {
+    if (suspendSaving) return;
     if (isMacOS || isWindows) {
       WindowManager.instance.getSize().then((v) async {
+        if (suspendSaving) return;
         if (_sp.getBool(SPKeys.saveWindowSize) ?? false) {
           _sp
               .setInt(SPKeys.windowHeight, v.height.toInt())

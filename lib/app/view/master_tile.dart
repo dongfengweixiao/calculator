@@ -2,7 +2,6 @@ import 'package:flutter_it/flutter_it.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../common/view/global_keys.dart';
-import '../../common/view/ui_constants.dart';
 import '../../extensions/build_context_x.dart';
 import 'master_item.dart';
 import 'routing_manager.dart';
@@ -21,8 +20,15 @@ class MasterTileWithPageId extends StatelessWidget {
   Widget build(BuildContext context) {
     if (item.isTitle) {
       return Padding(
-        padding: const EdgeInsets.only(left: 16, top: 16, bottom: 8),
-        child: item.titleBuilder(context),
+        padding: const EdgeInsets.only(left: 16, top: 14, bottom: 6, right: 16),
+        child: DefaultTextStyle(
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: context.colorScheme.onSurfaceVariant,
+          ),
+          child: item.titleBuilder(context),
+        ),
       );
     }
     return MasterTile(
@@ -61,32 +67,71 @@ class MasterTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final isSelected = selected ?? false;
     final colorScheme = context.colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final selectedBg = isDark
+        ? Colors.white.withValues(alpha: 0.06)
+        : Colors.black.withValues(alpha: 0.045);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: kMediumSpace,
-        vertical: 2,
-      ),
-      child: ListTile(
-        dense: true,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(kButtonRadius),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+      child: Material(
+        color: isSelected ? selectedBg : Colors.transparent,
+        borderRadius: BorderRadius.circular(4),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(4),
+          onTap: () {
+            masterScaffoldKey.currentState
+              ?..closeEndDrawer()
+              ..closeDrawer();
+            onTap();
+          },
+          child: SizedBox(
+            height: 38,
+            child: Row(
+              children: [
+                // Windows 11 NavigationView left accent indicator pill
+                Container(
+                  width: 3,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? colorScheme.primary
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(1.5),
+                  ),
+                ),
+                const SizedBox(width: 11),
+                if (leading != null)
+                  IconTheme(
+                    data: IconThemeData(
+                      size: 16,
+                      color: colorScheme.onSurface,
+                    ),
+                    child: SizedBox(
+                      width: 20,
+                      child: Center(child: leading),
+                    ),
+                  ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: DefaultTextStyle(
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.normal,
+                      color: colorScheme.onSurface,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                    child: title ?? const SizedBox.shrink(),
+                  ),
+                ),
+                if (trailing != null) ...[
+                  trailing!,
+                  const SizedBox(width: 8),
+                ],
+              ],
+            ),
+          ),
         ),
-        selected: isSelected,
-        selectedTileColor: colorScheme.secondaryContainer.withValues(
-          alpha: 0.6,
-        ),
-        selectedColor: colorScheme.onSecondaryContainer,
-        leading: leading,
-        title: title,
-        subtitle: subtitle,
-        trailing: trailing,
-        onTap: () {
-          masterScaffoldKey.currentState
-            ?..closeEndDrawer()
-            ..closeDrawer();
-          onTap();
-        },
       ),
     );
   }

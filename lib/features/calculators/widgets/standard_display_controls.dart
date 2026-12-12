@@ -32,7 +32,7 @@ class StandardDisplayControls extends StatelessWidget {
     return LayoutGrid(
       columnSizes: [1.fr, 1.fr, 1.fr, 1.fr],
       rowSizes: [1.fr],
-      columnGap: 4,
+      columnGap: 2,
       rowGap: 0,
       children: [
         PercentButton(
@@ -64,7 +64,7 @@ class ClearEntryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
-      child: const Text('CE', style: TextStyle(fontSize: 16)),
+      child: const Text('CE', style: TextStyle(fontSize: 15)),
     );
   }
 }
@@ -79,7 +79,7 @@ class ClearButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
-      child: const Text('C', style: TextStyle(fontSize: 16)),
+      child: const Text('C', style: TextStyle(fontSize: 15)),
     );
   }
 }
@@ -94,7 +94,7 @@ class BackSpaceButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
-      child: Icon(CalculatorIcons.backspace, size: 20),
+      child: const Icon(CalculatorIcons.backspace, size: 17),
     );
   }
 }
