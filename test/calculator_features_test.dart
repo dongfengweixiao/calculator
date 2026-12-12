@@ -1,14 +1,23 @@
+import 'package:calculator/common/page_ids.dart';
 import 'package:calculator/core/services/calculator_service.dart';
+import 'package:calculator/core/services/input/keyboard_handler.dart';
+import 'package:calculator/core/services/input/paste_parser.dart';
+import 'package:calculator/core/services/unit_converter_service.dart';
 import 'package:calculator/features/calculators/calculator_model.dart';
 import 'package:calculator/features/calculators/radix_types.dart';
+import 'package:calculator/features/calculators/shift_types.dart';
+import 'package:calculator/features/calculators/widgets/calculation_result.dart';
+import 'package:calculator/features/calculators/widgets/calculator_programmer_bit_flip_panel.dart';
 import 'package:calculator/features/calculators/widgets/history_memory_panel.dart';
 import 'package:calculator/features/calculators/widgets/memory_controls.dart';
 import 'package:calculator/features/calculators/widgets/operator_panel_row.dart';
 import 'package:calculator/features/calculators/widgets/trig_flyout.dart';
 import 'package:calculator/features/calculators/word_size_types.dart';
 import 'package:calculator/features/date_calculation/date_calculation_engine.dart';
+import 'package:calculator/features/unit_converter/unit_converter_model.dart';
 import 'package:calculator/features/unit_converter/widgets/suggested_units.dart';
 import 'package:calculator/l10n/app_localizations.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -90,6 +99,17 @@ void main() {
         years: 900,
       );
       expect(result, isNull);
+    });
+
+    test('subtract applies days before months like Windows Calculator', () {
+      // 2024-03-31 - 1 day = 2024-03-30; - 1 month = 2024-02-29 (leap year)
+      final result = DateCalculationEngine.addOrSubtract(
+        from: DateTime(2024, 3, 31),
+        isAdd: false,
+        months: 1,
+        days: 1,
+      );
+      expect(result, DateTime(2024, 2, 29));
     });
   });
 
@@ -428,6 +448,260 @@ void main() {
       model.inputDigit(0);
       model.degreesFromDms();
       expect(model.display, '1.5');
+    });
+
+    test('programmer BIN mode preserves error text on divide by zero', () {
+      model.setMode(CalculatorMode.programmer);
+      model.setRadix(RadixType.bin);
+      model.inputDigit(1);
+      model.divide();
+      model.inputDigit(0);
+      model.equals();
+
+      expect(model.hasError, isTrue);
+      expect(model.display.toLowerCase(), contains('zero'));
+      expect(CalculatorModel.formatBinary(''), '0');
+    });
+
+    test('programmer shiftType persists and dispatches shiftLeft/shiftRight', () {
+      model.setMode(CalculatorMode.programmer);
+      model.setWordSize(WordSize.byte);
+      model.setRadix(RadixType.dec);
+
+      model.setShiftType(ShiftType.rotate);
+      expect(model.shiftType, ShiftType.rotate);
+
+      // 0b1000_0000 (-128 in signed byte) rotated left by 1 -> 0b0000_0001 (1)
+      model.toggleBit(7);
+      model.shiftLeft();
+      expect(model.decValue, '1');
+
+      // Rotate right by 1 -> back to bit 7 (-128)
+      model.shiftRight();
+      expect(model.decValue, '-128');
+    });
+
+    test('scientific F-E resets on clear and mode switch', () {
+      model.setMode(CalculatorMode.scientific);
+      expect(model.isFtoEActive, isFalse);
+
+      model.ftoE();
+      expect(model.isFtoEActive, isTrue);
+
+      model.clear();
+      expect(model.isFtoEActive, isFalse);
+
+      model.ftoE();
+      expect(model.isFtoEActive, isTrue);
+      model.setMode(CalculatorMode.standard);
+      expect(model.isFtoEActive, isFalse);
+    });
+
+    test('pasteText clears existing input, parses scientific & rejects junk', () {
+      model.inputDigit(5);
+      expect(model.pasteText('123'), isTrue);
+      expect(model.display, '123');
+
+      // Scientific notation in standard mode expands cleanly
+      expect(model.pasteText('1.5e-3'), isTrue);
+      expect(model.display, '0.0015');
+
+      // Invalid clipboard text does not mutate display
+      expect(model.pasteText('abc123'), isFalse);
+      expect(model.display, '0.0015');
+
+      // Programmer mode radix prefix & separator support
+      model.setMode(CalculatorMode.programmer);
+      model.setRadix(RadixType.hex);
+      expect(model.pasteText('0xFF_00'), isTrue);
+      expect(model.hexValue.replaceAll(' ', ''), 'FF00');
+      expect(model.pasteText('0b1010'), isFalse); // mismatched prefix in HEX
+    });
+  });
+
+  group('PasteParser & UnitConverterModel', () {
+    test('PasteParser rejects invalid programmer digits and overly long text', () {
+      expect(
+        PasteParser.parseCalculatorText(
+          '102',
+          mode: CalculatorMode.programmer,
+          radix: RadixType.bin,
+        ),
+        isNull,
+      );
+      expect(
+        PasteParser.parseCalculatorText(
+          '1' * 600,
+          mode: CalculatorMode.standard,
+        ),
+        isNull,
+      );
+    });
+
+    test('UnitConverterService parses comma-formatted suggested values >= 1,000', () {
+      expect(UnitConverterService.parseSuggestedValue('1,234.5'), 1234.5);
+      expect(UnitConverterService.parseSuggestedValue('0'), 0.0);
+      expect(UnitConverterService.sanitizePasteText('abc'), isNull);
+      expect(UnitConverterService.sanitizePasteText('-12.5', allowNegative: false), isNull);
+      expect(UnitConverterService.sanitizePasteText('-12.5', allowNegative: true), '-12.5');
+    });
+
+    test('UnitConverterModel keeps valid state on bad paste and supports row swap', () {
+      // Category 2 = Temperature (allowNegative: true)
+      final converter = UnitConverterModel(
+        categoryId: 2,
+        allowNegative: true,
+      );
+      addTearDown(converter.dispose);
+
+      expect(converter.units, isNotEmpty);
+      converter.inputDigit(1);
+      converter.inputDigit(0);
+      converter.inputDigit(0);
+      final beforeBadPaste = converter.value1;
+
+      // Bad paste returns false and leaves current display intact
+      expect(converter.pasteText('not-a-number'), isFalse);
+      expect(converter.value1, beforeBadPaste);
+
+      // Switch to Row 2 and negate without losing value
+      final prevRow2 = converter.value2;
+      converter.selectRow(row1: false);
+      expect(converter.isRow1Selected, isFalse);
+      expect(converter.value2, prevRow2);
+
+      // Typing a new digit after switching clears Row 2 and starts fresh
+      converter.inputDigit(3);
+      converter.inputDigit(2);
+      expect(converter.value2, '32');
+    });
+  });
+
+  group('KeyboardHandler (Flutter HardwareKeyboard)', () {
+    late CalculatorService service;
+    late CalculatorModel model;
+
+    setUp(() {
+      service = CalculatorService();
+      model = CalculatorModel(service: service);
+    });
+
+    tearDown(() async {
+      await model.dispose();
+    });
+
+    KeyDownEvent keyDown(LogicalKeyboardKey key, {String? character}) {
+      return KeyDownEvent(
+        physicalKey: PhysicalKeyboardKey.keyA,
+        logicalKey: key,
+        character: character,
+        timeStamp: Duration.zero,
+      );
+    }
+
+    test('dispatches layout-independent character input and respects popup guard', () {
+      var popupOpen = false;
+      final handler = KeyboardHandler(
+        modelProvider: () => model,
+        pageIdProvider: () => PageIDs.standard,
+        navigateTo: (_) {},
+        isPopupOpenProvider: () => popupOpen,
+        isDrawerOpenProvider: () => false,
+        isEditableFocusedProvider: () => false,
+        useMetaModifier: false,
+      );
+
+      expect(handler.handleKeyEvent(keyDown(LogicalKeyboardKey.digit5, character: '5')), isTrue);
+      expect(handler.handleKeyEvent(keyDown(LogicalKeyboardKey.add, character: '+')), isTrue);
+      expect(handler.handleKeyEvent(keyDown(LogicalKeyboardKey.digit3, character: '3')), isTrue);
+      expect(handler.handleKeyEvent(keyDown(LogicalKeyboardKey.enter)), isTrue);
+      expect(model.display, '8');
+
+      // When a flyout/dialog popup is open, keys must not penetrate
+      popupOpen = true;
+      expect(handler.handleKeyEvent(keyDown(LogicalKeyboardKey.escape)), isFalse);
+      expect(model.display, '8');
+    });
+
+    test('disables history and memory shortcuts while Always on Top', () async {
+      var historyToggled = false;
+      model.onToggleHistoryPanel = () => historyToggled = true;
+      await model.setAlwaysOnTop(true);
+
+      final handler = KeyboardHandler(
+        modelProvider: () => model,
+        pageIdProvider: () => PageIDs.standard,
+        navigateTo: (_) {},
+        isPopupOpenProvider: () => false,
+        isDrawerOpenProvider: () => false,
+        isEditableFocusedProvider: () => false,
+        useMetaModifier: false,
+      );
+
+      expect(
+        handler.handleKeyEvent(
+          keyDown(LogicalKeyboardKey.keyH),
+          controlPressed: true,
+        ),
+        isFalse,
+      );
+      expect(historyToggled, isFalse);
+
+      expect(
+        handler.handleKeyEvent(
+          keyDown(LogicalKeyboardKey.keyM),
+          controlPressed: true,
+        ),
+        isFalse,
+      );
+      expect(model.hasMemory, isFalse);
+    });
+  });
+
+  group('Localized error display & error-state widgets', () {
+    testWidgets('CalculationResult localizes engine errors in zh locale', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrapWithApp(
+          const SizedBox(
+            width: 300,
+            height: 70,
+            child: CalculationResult(
+              result: 'Cannot divide by zero',
+              hasError: true,
+            ),
+          ),
+          locale: const Locale('zh'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('除数不能为零'), findsOneWidget);
+    });
+
+    testWidgets('CalculatorProgrammerBitFlipPanel disables bits when hasError', (
+      tester,
+    ) async {
+      var toggled = false;
+      await tester.pumpWidget(
+        _wrapWithApp(
+          SizedBox(
+            width: 400,
+            height: 260,
+            child: CalculatorProgrammerBitFlipPanel(
+              wordSize: WordSize.byte,
+              hasError: true,
+              onBitToggled: (_) => toggled = true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final buttons = tester.widgetList<TextButton>(find.byType(TextButton));
+      expect(buttons.every((b) => b.onPressed == null), isTrue);
+      expect(toggled, isFalse);
     });
   });
 }
