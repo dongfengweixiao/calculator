@@ -67,7 +67,10 @@ class _UnitConverterPageState extends State<UnitConverterPage>
   @override
   void initState() {
     super.initState();
-    _model = _createModel();
+    _model = UnitConverterSessionStore.obtain(
+      key: widget.type,
+      create: _createModel,
+    );
     KeyboardHandler.attachConverter(this);
   }
 
@@ -82,8 +85,10 @@ class _UnitConverterPageState extends State<UnitConverterPage>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.config.categoryId != widget.config.categoryId ||
         oldWidget.type != widget.type) {
-      _model.dispose();
-      _model = _createModel();
+      _model = UnitConverterSessionStore.obtain(
+        key: widget.type,
+        create: _createModel,
+      );
       _model.updateLocale(Localizations.localeOf(context));
     }
   }
@@ -91,7 +96,6 @@ class _UnitConverterPageState extends State<UnitConverterPage>
   @override
   void dispose() {
     KeyboardHandler.detachConverter(this);
-    _model.dispose();
     super.dispose();
   }
 
@@ -188,9 +192,8 @@ class _UnitConverterPageState extends State<UnitConverterPage>
 
           return LayoutBuilder(
             builder: (context, constraints) {
-              final isLandscape =
-                  constraints.maxWidth >= constraints.maxHeight &&
-                  constraints.maxWidth >= 600;
+              // 对标微软计算器 UnitConverter.xaml：宽度 >= 高度即切横屏双栏布局
+              final isLandscape = constraints.maxWidth >= constraints.maxHeight;
 
               if (isLandscape) {
                 return Row(
@@ -199,15 +202,15 @@ class _UnitConverterPageState extends State<UnitConverterPage>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 6),
                           Expanded(flex: 56, child: display1),
                           Expanded(flex: 32, child: unitRow1),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 6),
                           Expanded(flex: 56, child: display2),
                           Expanded(flex: 32, child: unitRow2),
-                          const Spacer(flex: 24),
-                          SizedBox(height: 52, child: suggested),
-                          const SizedBox(height: 8),
+                          const Spacer(flex: 16),
+                          SizedBox(height: 48, child: suggested),
+                          const SizedBox(height: 6),
                         ],
                       ),
                     ),

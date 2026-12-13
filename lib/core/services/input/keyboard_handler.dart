@@ -10,6 +10,7 @@ import '../../../features/calculators/calculator_model.dart';
 import '../../../features/calculators/radix_types.dart';
 import '../../../features/calculators/trig_types.dart';
 import '../../../features/calculators/word_size_types.dart';
+import '../../../features/date_calculation/date_calculation_page.dart';
 import '../calculator_service.dart';
 
 /// 单位换算器键盘输入委托接口
@@ -153,6 +154,8 @@ class KeyboardHandler {
     return id != null && PageIDs.converters.contains(id);
   }
 
+  bool get _isOnDatePage => _currentPageId == PageIDs.dateCalculation;
+
   static bool _defaultIsDrawerOpen() {
     final state = masterScaffoldKey.currentState;
     if (state == null) return false;
@@ -262,6 +265,9 @@ class KeyboardHandler {
       }
       return false;
     }
+    // 对标微软计算器：置顶模式下屏蔽 Alt+1..4 模式切换
+    if (_model.isAlwaysOnTop) return false;
+
     if (key == LogicalKeyboardKey.digit1) {
       _navigateTo(PageIDs.standard);
       return true;
@@ -285,8 +291,13 @@ class KeyboardHandler {
     LogicalKeyboardKey key, {
     required bool isShift,
   }) {
-    // Ctrl+C / Cmd+C 复制
-    if (!isShift && key == LogicalKeyboardKey.keyC) {
+    // Ctrl+C / Cmd+C / Ctrl+Insert 复制
+    if (!isShift &&
+        (key == LogicalKeyboardKey.keyC || key == LogicalKeyboardKey.insert)) {
+      if (_isOnDatePage) {
+        DateCalculationPage.activeCopyCallback?.call();
+        return true;
+      }
       if (_isOnConverterPage) {
         activeConverterDelegate?.onConverterCopy();
         return true;
@@ -311,8 +322,9 @@ class KeyboardHandler {
       return false;
     }
 
-    // Ctrl+E 切换到日期计算
+    // Ctrl+E 切换到日期计算（置顶模式下禁用）
     if (!isShift && key == LogicalKeyboardKey.keyE) {
+      if (_model.isAlwaysOnTop) return false;
       _navigateTo(PageIDs.dateCalculation);
       return true;
     }
@@ -379,6 +391,24 @@ class KeyboardHandler {
         );
         return true;
       }
+      if (key == LogicalKeyboardKey.keyU) {
+        _model.sendTrigFunction(
+          isShift ? TrigFunction.invSech : TrigFunction.sech,
+        );
+        return true;
+      }
+      if (key == LogicalKeyboardKey.keyI) {
+        _model.sendTrigFunction(
+          isShift ? TrigFunction.invCsch : TrigFunction.csch,
+        );
+        return true;
+      }
+      if (key == LogicalKeyboardKey.keyJ) {
+        _model.sendTrigFunction(
+          isShift ? TrigFunction.invCoth : TrigFunction.coth,
+        );
+        return true;
+      }
       if (!isShift && key == LogicalKeyboardKey.keyY) {
         _model.yRoot();
         return true;
@@ -405,6 +435,19 @@ class KeyboardHandler {
     required bool isShift,
   }) {
     if (!_isOnCalculatorPage && !_isOnConverterPage) return false;
+
+    // Shift+Insert 粘贴
+    if (isShift && key == LogicalKeyboardKey.insert) {
+      if (_isOnConverterPage) {
+        activeConverterDelegate?.onConverterPaste();
+        return true;
+      }
+      if (_isOnCalculatorPage) {
+        _model.pasteFromClipboard();
+        return true;
+      }
+      return false;
+    }
 
     // 通用功能键
     if (key == LogicalKeyboardKey.escape) {
@@ -750,6 +793,9 @@ class KeyboardHandler {
             _model.exp();
           }
           return true;
+        case 'x':
+          _model.exp();
+          return true;
         case 'p':
           _model.pi();
           return true;
@@ -791,6 +837,21 @@ class KeyboardHandler {
         case 't':
           _model.sendTrigFunction(
             isShift ? TrigFunction.invTan : TrigFunction.tan,
+          );
+          return true;
+        case 'u':
+          _model.sendTrigFunction(
+            isShift ? TrigFunction.invSec : TrigFunction.sec,
+          );
+          return true;
+        case 'i':
+          _model.sendTrigFunction(
+            isShift ? TrigFunction.invCsc : TrigFunction.csc,
+          );
+          return true;
+        case 'j':
+          _model.sendTrigFunction(
+            isShift ? TrigFunction.invCot : TrigFunction.cot,
           );
           return true;
       }

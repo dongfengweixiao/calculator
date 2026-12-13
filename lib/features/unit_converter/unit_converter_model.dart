@@ -174,3 +174,26 @@ class UnitConverterModel extends SafeChangeNotifier {
     super.dispose();
   }
 }
+
+/// 会话级单位换算模型缓存
+///
+/// 按换算类别 key 保留当前数值与激活行，使切换导航模式后再返回时无需重新输入。
+class UnitConverterSessionStore {
+  UnitConverterSessionStore._();
+
+  static final Map<String, UnitConverterModel> _cache = {};
+
+  static UnitConverterModel obtain({
+    required String key,
+    required UnitConverterModel Function() create,
+  }) {
+    return _cache.putIfAbsent(key, create);
+  }
+
+  static void clear() {
+    for (final model in _cache.values) {
+      model.dispose();
+    }
+    _cache.clear();
+  }
+}
