@@ -1,21 +1,25 @@
 import 'dart:async';
-import 'dart:ui';
 
-import 'package:window_manager/window_manager.dart';
+import 'package:flutter/widgets.dart';
+import 'package:nativeapi_flutter/nativeapi_flutter.dart';
 
-import '../extensions/target_platform_x.dart';
 import '../settings/app_preferences.dart';
 import '../settings/shared_preferences_keys.dart';
+import 'native_window_helper.dart';
 
-class WindowSizeToSettingsListener implements WindowListener {
+/// 监听桌面端窗口尺寸/最大化/全屏变化并持久化至 [AppPreferences]
+class WindowSizeToSettingsListener {
   WindowSizeToSettingsListener({
     required AppPreferences preferences,
-    required WindowManager windowManager,
+    Window? window,
   }) : _prefs = preferences,
-       _wm = windowManager;
+       _window = window;
 
   final AppPreferences _prefs;
-  final WindowManager _wm;
+  Window? _window;
+  ListenerId? _listenerId;
+  Timer? _debounce;
+  bool _disposed = false;
 
   /// 临时暂停窗口尺寸写入（切换置顶模式动画期间）
   bool suspendSaving = false;
@@ -23,41 +27,65 @@ class WindowSizeToSettingsListener implements WindowListener {
   /// 当前是否处于置顶迷你模式（决定尺寸写入普通键还是置顶专用键）
   bool isAlwaysOnTop = false;
 
-  /// 在窗口首次展示（show）之前恢复已保存的尺寸/最大化/全屏状态，消除启动尺寸闪烁
-  static Future<void> restoreSavedGeometry({
+  /// 在窗口首次展示前恢复已保存的尺寸/最大化/全屏状态，消除启动尺寸闪烁
+  static void restoreSavedGeometry({
     required AppPreferences preferences,
-    required WindowManager windowManager,
-  }) async {
+    required Window window,
+  }) {
     if (preferences.getBool(SPKeys.saveWindowSize) == null) {
-      await preferences.setBool(SPKeys.saveWindowSize, true);
+      unawaited(preferences.setBool(SPKeys.saveWindowSize, true));
     }
 
     if (!(preferences.getBool(SPKeys.saveWindowSize) ?? true)) {
-      await windowManager.setSize(const Size(340, 540));
+      window.setSize(const Size(340, 540).toNative(), false);
       return;
     }
 
     if (preferences.getBool(SPKeys.windowFullscreen) ?? false) {
-      await windowManager.setFullScreen(true);
+      window.isFullScreen = true;
     } else if (preferences.getBool(SPKeys.windowMaximized) ?? false) {
-      await windowManager.maximize();
+      window.maximize();
     } else {
       final height = preferences.getInt(SPKeys.windowHeight) ?? 540;
       final width = preferences.getInt(SPKeys.windowWidth) ?? 340;
-      await windowManager.setSize(Size(width.toDouble(), height.toDouble()));
+      window.setSize(
+        Size(width.toDouble(), height.toDouble()).toNative(),
+        false,
+      );
     }
   }
 
-  static Future<WindowSizeToSettingsListener> register({
+  /// 创建并挂载窗口事件监听器；若启动早期尚无原生窗口句柄，则在首帧后再绑定
+  static WindowSizeToSettingsListener register({
     required AppPreferences preferences,
-    required WindowManager windowManager,
-  }) async {
+    Window? window,
+    void Function(Window window)? onWindowReady,
+  }) {
     final listener = WindowSizeToSettingsListener(
       preferences: preferences,
-      windowManager: windowManager,
+      window: window ?? resolveCurrentWindow(),
     );
-    windowManager.addListener(listener);
+    if (listener._window != null) {
+      onWindowReady?.call(listener._window!);
+      listener._attach();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (listener._disposed) return;
+        final resolved = resolveCurrentWindow();
+        if (resolved == null) return;
+        listener._window = resolved;
+        onWindowReady?.call(resolved);
+        listener._attach();
+      });
+    }
     return listener;
+  }
+
+  void _attach() {
+    if (_disposed || _listenerId != null) return;
+    final window = _window;
+    if (window == null) return;
+    _listenerId = window.addListener(_onWindowEvent);
   }
 
   bool get _canPersistNormal =>
@@ -68,101 +96,61 @@ class WindowSizeToSettingsListener implements WindowListener {
   bool get _canPersistSize =>
       !suspendSaving && (_prefs.getBool(SPKeys.saveWindowSize) ?? false);
 
-  Future<void> _saveCurrentSize() async {
+  void _saveSize(Size size) {
     if (!_canPersistSize) return;
-    final size = await _wm.getSize();
-    if (!_canPersistSize) return;
+    final window = _window;
+    if (window != null &&
+        (window.isMaximized || window.isFullScreen || window.isMinimized)) {
+      return;
+    }
     if (isAlwaysOnTop) {
-      await _prefs.setInt(SPKeys.aotWindowHeight, size.height.toInt());
-      await _prefs.setInt(SPKeys.aotWindowWidth, size.width.toInt());
+      unawaited(_prefs.setInt(SPKeys.aotWindowHeight, size.height.round()));
+      unawaited(_prefs.setInt(SPKeys.aotWindowWidth, size.width.round()));
     } else {
-      await _prefs.setInt(SPKeys.windowHeight, size.height.toInt());
-      await _prefs.setInt(SPKeys.windowWidth, size.width.toInt());
+      unawaited(_prefs.setInt(SPKeys.windowHeight, size.height.round()));
+      unawaited(_prefs.setInt(SPKeys.windowWidth, size.width.round()));
     }
   }
 
-  @override
-  void onWindowBlur() {}
-
-  @override
-  void onWindowClose() {}
-
-  @override
-  void onWindowDocked() {}
-
-  @override
-  void onWindowEnterFullScreen() {
-    if (_canPersistNormal) {
-      _prefs.setBool(SPKeys.windowFullscreen, true);
+  void _onWindowEvent(WindowEvent event) {
+    if (_disposed) return;
+    switch (event) {
+      case WindowEnteredFullScreenEvent():
+        if (_canPersistNormal) {
+          unawaited(_prefs.setBool(SPKeys.windowFullscreen, true));
+        }
+      case WindowExitedFullScreenEvent():
+        if (_canPersistNormal) {
+          unawaited(_prefs.setBool(SPKeys.windowFullscreen, false));
+        }
+      case WindowMaximizedEvent():
+        if (_canPersistNormal) {
+          unawaited(_prefs.setBool(SPKeys.windowMaximized, true));
+        }
+      case WindowRestoredEvent():
+        if (_canPersistNormal && !(_window?.isMaximized ?? false)) {
+          unawaited(_prefs.setBool(SPKeys.windowMaximized, false));
+        }
+      case WindowResizedEvent(:final newSize):
+        if (!_canPersistSize) return;
+        final next = newSize.toSize();
+        _debounce?.cancel();
+        _debounce = Timer(const Duration(milliseconds: 300), () {
+          _saveSize(next);
+        });
+      default:
+        break;
     }
   }
-
-  @override
-  void onWindowEvent(String eventName) {}
-
-  @override
-  void onWindowFocus() {}
-
-  @override
-  void onWindowLeaveFullScreen() {
-    if (_canPersistNormal) {
-      _prefs.setBool(SPKeys.windowFullscreen, false);
-    }
-  }
-
-  @override
-  void onWindowMaximize() {
-    if (_canPersistNormal) {
-      _prefs.setBool(SPKeys.windowMaximized, true);
-    }
-  }
-
-  @override
-  void onWindowMinimize() {}
-
-  @override
-  void onWindowMove() {}
-
-  @override
-  void onWindowMoved() {}
-
-  // Linux 缺少 onWindowResized 回调，需对 onWindowResize 防抖
-  Timer? _debounce;
 
   void dispose() {
+    _disposed = true;
     _debounce?.cancel();
-    _wm.removeListener(this);
-  }
-
-  @override
-  void onWindowResize() {
-    if (!_canPersistSize) return;
-    if (isLinux) {
-      if (_debounce?.isActive ?? false) _debounce?.cancel();
-      _debounce = Timer(const Duration(seconds: 2), () {
-        _saveCurrentSize();
-      });
+    if (_listenerId != null) {
+      _window?.removeListener(_listenerId!);
+      _listenerId = null;
     }
-  }
-
-  @override
-  void onWindowResized() {
-    if (!_canPersistSize) return;
-    if (isMacOS || isWindows) {
-      _saveCurrentSize();
-    }
-  }
-
-  @override
-  void onWindowRestore() {}
-
-  @override
-  void onWindowUndocked() {}
-
-  @override
-  void onWindowUnmaximize() {
-    if (_canPersistNormal) {
-      _prefs.setBool(SPKeys.windowMaximized, false);
-    }
+    _window?.dispose();
+    _window = null;
   }
 }

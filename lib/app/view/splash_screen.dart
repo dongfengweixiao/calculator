@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:nativeapi_flutter/nativeapi_flutter.dart';
 
 import '../../app_config.dart';
 import '../../common/view/theme.dart';
@@ -7,6 +7,7 @@ import '../../common/view/ui_constants.dart';
 import '../../extensions/target_platform_x.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/l10n.dart';
+import '../native_window_helper.dart';
 import 'app_title_bar.dart';
 
 class SplashScreen extends StatelessWidget {
@@ -72,7 +73,11 @@ class _SplashTitleBar extends StatelessWidget {
             child: DragToMoveArea(child: SizedBox.expand()),
           ),
           IconButton(
-            onPressed: () => windowManager.close(),
+            onPressed: () {
+              final window = resolveCurrentWindow();
+              window?.close();
+              window?.dispose();
+            },
             icon: Icon(Icons.close_rounded, size: 16, color: fg),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints.tightFor(

@@ -1,8 +1,7 @@
 import 'package:flutter_it/flutter_it.dart';
 import 'package:github/github.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:nativeapi_flutter/nativeapi_flutter.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:window_manager/window_manager.dart';
 
 import 'app/always_on_top_controller.dart';
 import 'app/app_model.dart';
@@ -43,6 +42,17 @@ void _syncCalculatorForPage(
   }
 }
 
+void _configureMainWindow(Window window, AppPreferences prefs) {
+  window.titleBarStyle = TitleBarStyle.hidden;
+  window.isVisibleInTaskbar = true;
+  window.minimumSize = AlwaysOnTopController.minNormalSize.toNative();
+  // 在窗口首次展示前恢复上次保存的尺寸/最大化/全屏状态，消除启动尺寸闪烁
+  WindowSizeToSettingsListener.restoreSavedGeometry(
+    preferences: prefs,
+    window: window,
+  );
+}
+
 /// Registers all Services, ViewModels and external dependencies
 void registerDependencies() {
   di
@@ -57,45 +67,20 @@ void registerDependencies() {
     );
 
   if (AppConfig.windowManagerImplemented) {
+    final prefs = di<AppPreferences>();
     di
-      ..registerSingletonAsync<WindowManager>(() async {
-        final wm = WindowManager.instance;
-        await wm.ensureInitialized();
-        await wm.waitUntilReadyToShow(
-          const WindowOptions(
-            backgroundColor: Colors.transparent,
-            minimumSize: AlwaysOnTopController.minNormalSize,
-            skipTaskbar: false,
-            titleBarStyle: TitleBarStyle.hidden,
-          ),
-          () async {
-            // 在窗口展示前先恢复上次保存的尺寸/最大化/全屏状态，消除启动尺寸闪烁
-            await WindowSizeToSettingsListener.restoreSavedGeometry(
-              preferences: di<AppPreferences>(),
-              windowManager: wm,
-            );
-            await wm.show();
-            await wm.focus();
-          },
-        );
-
-        return wm;
-      })
-      ..registerSingletonAsync<WindowSizeToSettingsListener>(
-        () async => WindowSizeToSettingsListener.register(
-          preferences: di<AppPreferences>(),
-          windowManager: di<WindowManager>(),
+      ..registerSingleton<WindowSizeToSettingsListener>(
+        WindowSizeToSettingsListener.register(
+          preferences: prefs,
+          onWindowReady: (window) => _configureMainWindow(window, prefs),
         ),
         dispose: (s) => s.dispose(),
-        dependsOn: [WindowManager],
       )
-      ..registerSingletonWithDependencies<AlwaysOnTopController>(
-        () => AlwaysOnTopController(
-          windowManager: di<WindowManager>(),
-          preferences: di<AppPreferences>(),
+      ..registerSingleton<AlwaysOnTopController>(
+        AlwaysOnTopController(
+          preferences: prefs,
           sizeListener: di<WindowSizeToSettingsListener>(),
         ),
-        dependsOn: [WindowManager, WindowSizeToSettingsListener],
       );
   }
 
@@ -120,20 +105,17 @@ void registerDependencies() {
       CalculatorService(),
       dispose: (s) => s.dispose(),
     )
-    ..registerSingletonWithDependencies<CalculatorModel>(
-      () => CalculatorModel(
+    ..registerSingleton<CalculatorModel>(
+      CalculatorModel(
         service: di<CalculatorService>(),
         ownsService: false,
         onAlwaysOnTopChanged: AppConfig.windowManagerImplemented
             ? (enable) => di<AlwaysOnTopController>().setAlwaysOnTop(enable)
             : null,
       ),
-      dependsOn: AppConfig.windowManagerImplemented
-          ? [AlwaysOnTopController]
-          : const [],
       dispose: (s) => s.dispose(),
     )
-    ..registerSingletonWithDependencies<RoutingManager>(
+    ..registerSingleton<RoutingManager>(
       () {
         final prefs = di<AppPreferences>();
         final calcModel = di<CalculatorModel>();
@@ -149,8 +131,7 @@ void registerDependencies() {
           _syncCalculatorForPage(resolvedPage, calcModel, prefs);
         }
         return manager;
-      },
-      dependsOn: const [CalculatorModel],
+      }(),
       dispose: (s) => s.dispose(),
     );
 }

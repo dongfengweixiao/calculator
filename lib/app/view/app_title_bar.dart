@@ -1,6 +1,6 @@
 import 'package:flutter_it/flutter_it.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:nativeapi_flutter/nativeapi_flutter.dart';
 
 import '../../core/theme/app_icons.dart';
 import '../../extensions/build_context_x.dart';
@@ -9,13 +9,14 @@ import '../../features/calculators/calculator_model.dart';
 import '../../features/calculators/widgets/shared_buttons.dart';
 import '../../l10n/l10n.dart';
 import '../app_model.dart';
+import '../native_window_helper.dart';
 
 /// 窗口顶部独立标题栏（对标微软计算器 TitleBar.xaml，高度 32px）
 ///
 /// 仅承担：
 /// 1. 显示应用名称（常规模式）或在置顶迷你模式下显示退出置顶按钮
-/// 2. 拖拽移动 / 双击最大化窗口
-/// 3. 容纳最小化 / 最大化(还原) / 关闭按钮
+/// 2. 拖拽移动 / 原生标题栏双击最大化 / 右键系统菜单（由 `nativeapi_flutter` [DragToMoveArea] 驱动）
+/// 3. 容纳最小化 / 最大化(还原，含 Windows 11 Snap Layouts 支持) / 关闭按钮
 class AppTitleBar extends StatelessWidget with WatchItMixin {
   const AppTitleBar({super.key});
 
@@ -63,57 +64,45 @@ class AppTitleBar extends StatelessWidget with WatchItMixin {
                   : const SizedBox.shrink(),
             ),
             Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onDoubleTap: isAlwaysOnTop
-                    ? null
-                    : () async {
-                        if (await windowManager.isMaximized()) {
-                          await windowManager.unmaximize();
-                        } else {
-                          await windowManager.maximize();
-                        }
-                      },
-                child: DragToMoveArea(
-                  child: Container(
-                    height: height,
-                    alignment: Alignment.centerLeft,
-                    padding: EdgeInsets.only(
-                      left: isAlwaysOnTop ? 4 : 16,
-                      right: 8,
-                    ),
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 180),
-                      switchInCurve: Curves.easeOutCubic,
-                      switchOutCurve: Curves.easeInCubic,
-                      child: isAlwaysOnTop
-                          ? const SizedBox.shrink(key: ValueKey('aot-title'))
-                          : Row(
-                              key: const ValueKey('full-title'),
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Image.asset(
-                                  'assets/logo.png',
-                                  width: 16,
-                                  height: 16,
-                                  filterQuality: FilterQuality.medium,
-                                ),
-                                const SizedBox(width: 12),
-                                Flexible(
-                                  child: Text(
-                                    l10n.appTitle,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.normal,
-                                      color: fgColor,
-                                    ),
+              child: DragToMoveArea(
+                child: Container(
+                  height: height,
+                  alignment: Alignment.centerLeft,
+                  padding: EdgeInsets.only(
+                    left: isAlwaysOnTop ? 4 : 16,
+                    right: 8,
+                  ),
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 180),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    child: isAlwaysOnTop
+                        ? const SizedBox.shrink(key: ValueKey('aot-title'))
+                        : Row(
+                            key: const ValueKey('full-title'),
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Image.asset(
+                                'assets/logo.png',
+                                width: 16,
+                                height: 16,
+                                filterQuality: FilterQuality.medium,
+                              ),
+                              const SizedBox(width: 12),
+                              Flexible(
+                                child: Text(
+                                  l10n.appTitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.normal,
+                                    color: fgColor,
                                   ),
                                 ),
-                              ],
-                            ),
-                    ),
+                              ),
+                            ],
+                          ),
                   ),
                 ),
               ),
@@ -147,38 +136,75 @@ class _TitleBarWindowControls extends StatefulWidget {
       _TitleBarWindowControlsState();
 }
 
-class _TitleBarWindowControlsState extends State<_TitleBarWindowControls>
-    with WindowListener {
+class _TitleBarWindowControlsState extends State<_TitleBarWindowControls> {
+  Window? _window;
+  ListenerId? _listenerId;
   bool _isMaximized = false;
 
   @override
   void initState() {
     super.initState();
-    windowManager.addListener(this);
-    _syncMaximized();
+    _attachWindow();
+    if (_window == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _window != null) return;
+        _attachWindow();
+      });
+    }
   }
 
-  @override
-  void dispose() {
-    windowManager.removeListener(this);
-    super.dispose();
-  }
-
-  Future<void> _syncMaximized() async {
-    final maximized = await windowManager.isMaximized();
-    if (mounted) {
+  void _attachWindow() {
+    final window = resolveCurrentWindow();
+    if (window == null) return;
+    _window = window;
+    final maximized = window.isMaximized;
+    if (maximized != _isMaximized && mounted) {
       setState(() => _isMaximized = maximized);
+    } else {
+      _isMaximized = maximized;
+    }
+    _listenerId = window.addListener(_onWindowEvent);
+  }
+
+  void _onWindowEvent(WindowEvent event) {
+    if (!mounted) return;
+    switch (event) {
+      case WindowMaximizedEvent():
+        if (!_isMaximized) setState(() => _isMaximized = true);
+      case WindowRestoredEvent():
+        final maximized = _window?.isMaximized ?? false;
+        if (_isMaximized != maximized) {
+          setState(() => _isMaximized = maximized);
+        }
+      default:
+        break;
     }
   }
 
   @override
-  void onWindowMaximize() {
-    if (mounted) setState(() => _isMaximized = true);
+  void dispose() {
+    if (_listenerId != null) {
+      _window?.removeListener(_listenerId!);
+      _listenerId = null;
+    }
+    _window?.dispose();
+    _window = null;
+    super.dispose();
   }
 
-  @override
-  void onWindowUnmaximize() {
-    if (mounted) setState(() => _isMaximized = false);
+  void _withWindow(void Function(Window window) action) {
+    final existing = _window;
+    if (existing != null) {
+      action(existing);
+      return;
+    }
+    final resolved = resolveCurrentWindow();
+    if (resolved == null) return;
+    try {
+      action(resolved);
+    } finally {
+      resolved.dispose();
+    }
   }
 
   @override
@@ -199,22 +225,24 @@ class _TitleBarWindowControlsState extends State<_TitleBarWindowControls>
                       iconSize: 14,
                       foregroundColor: widget.foregroundColor,
                       height: widget.height,
-                      onPressed: () => windowManager.minimize(),
+                      onPressed: () => _withWindow((w) => w.minimize()),
                     ),
-                    _TitleBarControlButton(
-                      icon: _isMaximized
-                          ? Icons.filter_none_rounded
-                          : Icons.crop_square_rounded,
-                      iconSize: _isMaximized ? 11 : 13,
-                      foregroundColor: widget.foregroundColor,
-                      height: widget.height,
-                      onPressed: () async {
-                        if (_isMaximized) {
-                          await windowManager.unmaximize();
-                        } else {
-                          await windowManager.maximize();
-                        }
-                      },
+                    MaximizeButtonArea(
+                      child: _TitleBarControlButton(
+                        icon: _isMaximized
+                            ? Icons.filter_none_rounded
+                            : Icons.crop_square_rounded,
+                        iconSize: _isMaximized ? 11 : 13,
+                        foregroundColor: widget.foregroundColor,
+                        height: widget.height,
+                        onPressed: () => _withWindow((w) {
+                          if (_isMaximized) {
+                            w.unmaximize();
+                          } else {
+                            w.maximize();
+                          }
+                        }),
+                      ),
                     ),
                   ],
                 ),
@@ -225,7 +253,7 @@ class _TitleBarWindowControlsState extends State<_TitleBarWindowControls>
           foregroundColor: widget.foregroundColor,
           height: widget.height,
           isClose: true,
-          onPressed: () => windowManager.close(),
+          onPressed: () => _withWindow((w) => w.close()),
         ),
       ],
     );

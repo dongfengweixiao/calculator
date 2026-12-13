@@ -1,11 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/animation.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:nativeapi_flutter/nativeapi_flutter.dart';
 
 import '../app_config.dart';
 import '../settings/app_preferences.dart';
 import '../settings/shared_preferences_keys.dart';
+import 'native_window_helper.dart';
 import 'window_size_to_settings_listener.dart';
 
 /// 管理桌面端「保持在最前面」（紧凑叠加层）窗口状态与尺寸持久化
@@ -14,12 +15,12 @@ import 'window_size_to_settings_listener.dart';
 /// `_savedNormalSize` 或 `suspendSaving` 状态错乱。
 class AlwaysOnTopController {
   AlwaysOnTopController({
-    required WindowManager windowManager,
     required AppPreferences preferences,
     required WindowSizeToSettingsListener sizeListener,
-  }) : _wm = windowManager,
-       _prefs = preferences,
-       _sizeListener = sizeListener;
+    Window? Function()? windowProvider,
+  }) : _prefs = preferences,
+       _sizeListener = sizeListener,
+       _windowProvider = windowProvider ?? resolveCurrentWindow;
 
   static const Size defaultAotSize = Size(320, 394);
   static const Size minAotSize = Size(240, 260);
@@ -27,9 +28,9 @@ class AlwaysOnTopController {
   static const Duration _resizeDuration = Duration(milliseconds: 200);
   static const Duration _frameStep = Duration(milliseconds: 14);
 
-  final WindowManager _wm;
   final AppPreferences _prefs;
   final WindowSizeToSettingsListener _sizeListener;
+  final Window? Function() _windowProvider;
 
   Size? _savedNormalSize;
   bool _appliedState = false;
@@ -56,13 +57,16 @@ class AlwaysOnTopController {
   }
 
   Future<void> _apply(bool enable) async {
+    final window = _windowProvider();
+    if (window == null) return;
+
     _sizeListener.suspendSaving = true;
     try {
       if (enable) {
-        if (await _wm.isMaximized()) {
-          await _wm.unmaximize();
+        if (window.isMaximized) {
+          window.unmaximize();
         }
-        _savedNormalSize = await _wm.getSize();
+        _savedNormalSize = window.size.toSize();
         _sizeListener.isAlwaysOnTop = true;
 
         final aotW =
@@ -76,35 +80,38 @@ class AlwaysOnTopController {
           aotH.clamp(minAotSize.height, 800.0),
         );
 
-        await _wm.setAlwaysOnTop(true);
-        await _wm.setMinimumSize(minAotSize);
-        await _animateWindowSize(_savedNormalSize!, targetSize);
+        window.isAlwaysOnTop = true;
+        window.isMaximizable = false;
+        window.minimumSize = minAotSize.toNative();
+        await _animateWindowSize(window, _savedNormalSize!, targetSize);
       } else {
         _sizeListener.isAlwaysOnTop = false;
-        await _wm.setAlwaysOnTop(false);
+        window.isAlwaysOnTop = false;
+        window.isMaximizable = true;
         if (_savedNormalSize != null) {
-          final currentSize = await _wm.getSize();
+          final currentSize = window.size.toSize();
           final targetSize = Size(
             _savedNormalSize!.width.clamp(minNormalSize.width, 4096.0),
             _savedNormalSize!.height.clamp(minNormalSize.height, 4096.0),
           );
-          await _animateWindowSize(currentSize, targetSize);
+          await _animateWindowSize(window, currentSize, targetSize);
           _savedNormalSize = null;
         }
         // 在窗口平滑放大完成后再恢复普通最小尺寸约束，避免动画开始前瞬间跳变
-        await _wm.setMinimumSize(minNormalSize);
+        window.minimumSize = minNormalSize.toNative();
       }
     } catch (_) {
       // 忽略底层平台窗口 API 的偶发异常，确保状态恢复
     } finally {
+      window.dispose();
       _sizeListener.suspendSaving = false;
     }
   }
 
-  Future<void> _animateWindowSize(Size from, Size to) async {
+  Future<void> _animateWindowSize(Window window, Size from, Size to) async {
     if ((from.width - to.width).abs() < 1 &&
         (from.height - to.height).abs() < 1) {
-      await _wm.setSize(to);
+      window.setSize(to.toNative(), false);
       return;
     }
 
@@ -115,11 +122,11 @@ class AlwaysOnTopController {
       final t = (sw.elapsedMilliseconds / totalMs).clamp(0.0, 1.0);
       final eased = Curves.easeOutCubic.transform(t);
       final next = Size.lerp(from, to, eased)!;
-      await _wm.setSize(next);
+      window.setSize(next.toNative(), false);
       await Future<void>.delayed(_frameStep);
     }
     if (_pendingTarget == null) {
-      await _wm.setSize(to);
+      window.setSize(to.toNative(), false);
     }
   }
 }
