@@ -24,10 +24,15 @@ import 'package:calculator/features/date_calculation/date_calculation_page.dart'
 import 'package:calculator/features/unit_converter/unit_converter_model.dart';
 import 'package:calculator/features/unit_converter/widgets/suggested_units.dart';
 import 'package:calculator/l10n/app_localizations.dart';
+import 'package:calculator/settings/settings_model.dart';
+import 'package:calculator/settings/settings_service.dart';
+import 'package:calculator/settings/view/theme_section.dart';
+import 'package:calculator/settings/view/theme_tile.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_it/flutter_it.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _wrapWithApp(Widget child, {Locale locale = const Locale('en')}) {
   return MaterialApp(
@@ -1077,6 +1082,58 @@ void main() {
 
       final defaultTheme = createLightTheme(color: kCalculatorAppDefaultColor);
       expect(defaultTheme.colorScheme.primary, kCalculatorAppDefaultColor);
+    });
+
+    testWidgets('ThemeSection switches to dropdown on compact screens and tiles on wide screens', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final sp = await SharedPreferences.getInstance();
+      final settingsService = SettingsService(sharedPreferences: sp);
+      final settingsModel = SettingsModel(service: settingsService);
+
+      if (di.isRegistered<SettingsModel>()) {
+        await di.unregister<SettingsModel>();
+      }
+      di.registerSingleton<SettingsModel>(settingsModel);
+      addTearDown(() async {
+        if (di.isRegistered<SettingsModel>()) {
+          await di.unregister<SettingsModel>();
+        }
+        await settingsModel.dispose();
+        await settingsService.dispose();
+      });
+
+      // Compact screen (340px): dropdown selector instead of 3 stacked ThemeTile cards
+      await tester.pumpWidget(
+        _wrapWithApp(
+          const SingleChildScrollView(
+            child: SizedBox(width: 340, child: ThemeSection()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(DropdownButton<int>), findsOneWidget);
+      expect(find.byType(ThemeTile), findsNothing);
+
+      // Selecting Dark from dropdown updates SettingsModel
+      await tester.tap(find.byType(DropdownButton<int>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Dark').last);
+      await tester.pumpAndSettle();
+      expect(settingsModel.themeIndex, ThemeMode.dark.index);
+
+      // Wide screen (640px): tiled preview cards
+      await tester.pumpWidget(
+        _wrapWithApp(
+          const SingleChildScrollView(
+            child: SizedBox(width: 640, child: ThemeSection()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ThemeTile), findsNWidgets(3));
+      expect(find.byType(DropdownButton<int>), findsNothing);
     });
   });
 }

@@ -11,6 +11,9 @@ import '../../l10n/l10n.dart';
 import '../settings_model.dart';
 import 'theme_tile.dart';
 
+/// 容器可用宽度低于该阈值（约对应窗口宽 < 420px）时，主题模式切换为下拉选择器以节省垂直空间
+const double _kCompactThemeSelectorBreakpoint = 380.0;
+
 class ThemeSection extends StatelessWidget with WatchItMixin {
   const ThemeSection({super.key});
 
@@ -27,6 +30,7 @@ class ThemeSection extends StatelessWidget with WatchItMixin {
       (SettingsModel m) => m.customThemeColor,
     );
 
+    final currentThemeIndex = themeIndex.clamp(0, ThemeMode.values.length - 1);
     final color = customThemeColor == null
         ? kCalculatorAppDefaultColor
         : Color(customThemeColor);
@@ -41,33 +45,76 @@ class ThemeSection extends StatelessWidget with WatchItMixin {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.only(top: kLargestSpace),
-              child: Wrap(
-                spacing: kLargestSpace,
-                children: [
-                  for (var i = 0; i < ThemeMode.values.length; ++i)
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _SelectableThemeContainer(
-                          selected: themeIndex == i,
-                          onTap: () => model.setThemeIndex(i),
-                          selectionColor: context.theme.colorScheme.primary,
-                          child: ThemeTile(ThemeMode.values[i]),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth < _kCompactThemeSelectorBreakpoint) {
+                return ListTile(
+                  title: Text(l10n.theme),
+                  trailing: DropdownButtonHideUnderline(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(kButtonRadius),
+                        border: Border.all(
+                          color: context.colorScheme.outlineVariant,
                         ),
-                        Padding(
-                          padding: const EdgeInsets.all(8.0),
-                          child: Text(
-                            ThemeMode.values[i].localize(context.l10n),
-                          ),
+                      ),
+                      child: DropdownButton<int>(
+                        value: currentThemeIndex,
+                        isDense: true,
+                        borderRadius: BorderRadius.circular(kButtonRadius),
+                        icon: const Icon(
+                          Icons.arrow_drop_down_rounded,
+                          size: 20,
                         ),
-                      ],
+                        items: [
+                          for (var i = 0; i < ThemeMode.values.length; ++i)
+                            DropdownMenuItem<int>(
+                              value: i,
+                              child: Text(ThemeMode.values[i].localize(l10n)),
+                            ),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) {
+                            model.setThemeIndex(value);
+                          }
+                        },
+                      ),
                     ),
-                ],
-              ),
-            ),
+                  ),
+                );
+              }
+
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: kLargestSpace),
+                  child: Wrap(
+                    spacing: kLargestSpace,
+                    children: [
+                      for (var i = 0; i < ThemeMode.values.length; ++i)
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _SelectableThemeContainer(
+                              selected: currentThemeIndex == i,
+                              onTap: () => model.setThemeIndex(i),
+                              selectionColor: context.theme.colorScheme.primary,
+                              child: ThemeTile(ThemeMode.values[i]),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.all(8.0),
+                              child: Text(ThemeMode.values[i].localize(l10n)),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
           ListTile(
             title: Text(l10n.useCustomThemeColorTitle),
