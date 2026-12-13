@@ -11,7 +11,7 @@ class AppModel extends SafeChangeNotifier {
     : _version = version,
       _gitHub = gitHub;
 
-  static const String fallbackVersion = '1.0.0';
+  static const String fallbackVersion = '1.0.1';
 
   /// 通过 `nativeapi` [AppInfo]（Android 经由原生桥接）读取应用版本号，失败时回退至默认版本
   static String resolveAppVersion() {
