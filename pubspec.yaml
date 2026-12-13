@@ -51,7 +51,7 @@ dependencies:
   shared_preferences: ^2.5.6
   system_theme: ^3.3.0
   url_launcher: ^6.3.3
-  wincalc_engine: ^0.0.13
+  wincalc_engine: ^0.1.0
   window_manager: ^0.5.2
   xdg_directories: ^1.1.0
 

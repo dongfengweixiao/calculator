@@ -1030,10 +1030,10 @@ packages:
     dependency: "direct main"
     description:
       name: wincalc_engine
-      sha256: c458ffb59523029e5b72abe45d6fc19223b4f1788705e203ed01efce630d728a
+      sha256: cad421036c7042d207a219a23f95a541fbef59040861cedf0d21ea13d07c679f
       url: "https://pub.dev"
     source: hosted
-    version: "0.0.13"
+    version: "0.1.0"
   window_manager:
     dependency: "direct main"
     description:
