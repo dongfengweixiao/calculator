@@ -42,6 +42,12 @@ jobs:
             libx11-dev \
             libxi-dev
 
+      # Workaround for subosito/flutter-action#408: newer Git for Windows images
+      # no longer ship unzip, which flutter-action requires during SDK extraction.
+      - name: Install unzip for flutter-action (Windows)
+        if: runner.os == 'Windows'
+        run: choco install unzip -y --no-progress
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
