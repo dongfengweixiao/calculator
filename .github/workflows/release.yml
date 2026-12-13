@@ -1,0 +1,368 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version_override:
+        description: "Optional version label for artifact filenames (defaults to pubspec.yaml version)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    name: Resolve Release Version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine version and tag
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "release" ]]; then
+            TAG="${{ github.event.release.tag_name }}"
+            VERSION="${TAG#v}"
+          elif [[ -n "${{ inputs.version_override }}" ]]; then
+            TAG="${{ inputs.version_override }}"
+            VERSION="${TAG#v}"
+          else
+            VERSION="$(awk '/^version:/{print $2}' pubspec.yaml | cut -d'+' -f1)"
+            TAG="v${VERSION}"
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Resolved version=${VERSION}, tag=${TAG}"
+
+  build-windows:
+    name: Windows (${{ matrix.arch }})
+    needs: prepare
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            flutter_arch: x64
+            runner: windows-latest
+            use_flutter_action: true
+          - arch: aarch64
+            flutter_arch: arm64
+            runner: windows-11-arm
+            use_flutter_action: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter (x64)
+        if: matrix.use_flutter_action
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Cache Flutter SDK (ARM64)
+        if: ${{ !matrix.use_flutter_action }}
+        id: flutter-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}\flutter
+          key: flutter-stable-windows-arm64-${{ hashFiles('pubspec.lock') }}
+          restore-keys: |
+            flutter-stable-windows-arm64-
+
+      - name: Set up Flutter SDK (ARM64)
+        if: ${{ !matrix.use_flutter_action }}
+        shell: pwsh
+        run: |
+          $flutterDir = "$env:RUNNER_TEMP\flutter"
+          if (-not (Test-Path "$flutterDir\bin\flutter.bat")) {
+            git clone --depth 1 --branch stable https://github.com/flutter/flutter.git $flutterDir
+          } else {
+            git -C $flutterDir fetch --depth 1 origin stable
+            git -C $flutterDir reset --hard origin/stable
+          }
+          Add-Content -Path $env:GITHUB_PATH -Value "$flutterDir\bin"
+
+      - name: Build Windows release (${{ matrix.arch }})
+        shell: pwsh
+        run: |
+          flutter --version
+          flutter config --enable-windows-desktop
+          flutter pub get
+          flutter build windows --release
+
+      - name: Package Windows zip
+        shell: pwsh
+        run: |
+          $version = "${{ needs.prepare.outputs.version }}"
+          $bundleDir = "build\windows\${{ matrix.flutter_arch }}\runner\Release"
+          $stageDir = "dist\calculator-$version-windows-${{ matrix.arch }}"
+          New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
+          Copy-Item -Path "$bundleDir\*" -Destination $stageDir -Recurse -Force
+          Compress-Archive -Path $stageDir -DestinationPath "dist\calculator-$version-windows-${{ matrix.arch }}.zip" -Force
+          Remove-Item -Path $stageDir -Recurse -Force
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows-${{ matrix.arch }}
+          path: dist/*.zip
+          if-no-files-found: error
+
+  build-macos:
+    name: macOS (${{ matrix.arch }})
+    needs: prepare
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            xcode_arch: x86_64
+          - arch: aarch64
+            xcode_arch: arm64
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          architecture: arm64
+          cache: true
+
+      - name: Configure target macOS architecture (${{ matrix.xcode_arch }})
+        run: |
+          {
+            echo ""
+            echo "ARCHS = ${{ matrix.xcode_arch }}"
+            echo "ONLY_ACTIVE_ARCH = NO"
+          } >> macos/Flutter/Flutter-Release.xcconfig
+
+      - name: Build macOS release (${{ matrix.arch }})
+        run: |
+          flutter --version
+          flutter config --enable-macos-desktop
+          flutter pub get
+          flutter build macos --release
+
+      - name: Verify architecture slice & package DMG
+        run: |
+          set -euo pipefail
+          VERSION="${{ needs.prepare.outputs.version }}"
+          APP_PATH="build/macos/Build/Products/Release/calculator.app"
+          lipo -info "${APP_PATH}/Contents/MacOS/calculator"
+
+          mkdir -p dist dmg_stage
+          cp -R "${APP_PATH}" "dmg_stage/Calculator.app"
+          ln -s /Applications "dmg_stage/Applications"
+          hdiutil create \
+            -volname "Calculator" \
+            -srcfolder dmg_stage \
+            -ov \
+            -format UDZO \
+            "dist/calculator-${VERSION}-macos-${{ matrix.arch }}.dmg"
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos-${{ matrix.arch }}
+          path: dist/*.dmg
+          if-no-files-found: error
+
+  build-linux:
+    name: Linux (${{ matrix.arch }})
+    needs: prepare
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            flutter_arch: x64
+            flatpak_arch: x86_64
+            runner: ubuntu-24.04
+            use_flutter_action: true
+          - arch: aarch64
+            flutter_arch: arm64
+            flatpak_arch: aarch64
+            runner: ubuntu-24.04-arm
+            use_flutter_action: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux build, AppImage, and Flatpak dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang \
+            cmake \
+            ninja-build \
+            pkg-config \
+            libgtk-3-dev \
+            liblzma-dev \
+            libx11-dev \
+            libxi-dev \
+            flatpak \
+            flatpak-builder \
+            desktop-file-utils \
+            file
+          # Allow unprivileged bwrap user namespaces for flatpak-builder on Ubuntu 24.04
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+
+      - name: Install Flatpak GNOME 47 runtime and SDK
+        run: |
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user --noninteractive --arch=${{ matrix.flatpak_arch }} \
+            flathub \
+            org.gnome.Platform//47 \
+            org.gnome.Sdk//47
+
+      - name: Set up Flutter (x64)
+        if: matrix.use_flutter_action
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Cache Flutter SDK (ARM64)
+        if: ${{ !matrix.use_flutter_action }}
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/flutter
+          key: flutter-stable-linux-arm64-${{ hashFiles('pubspec.lock') }}
+          restore-keys: |
+            flutter-stable-linux-arm64-
+
+      - name: Set up Flutter SDK (ARM64)
+        if: ${{ !matrix.use_flutter_action }}
+        run: |
+          FLUTTER_DIR="${RUNNER_TEMP}/flutter"
+          if [[ ! -x "${FLUTTER_DIR}/bin/flutter" ]]; then
+            git clone --depth 1 --branch stable https://github.com/flutter/flutter.git "${FLUTTER_DIR}"
+          else
+            git -C "${FLUTTER_DIR}" fetch --depth 1 origin stable
+            git -C "${FLUTTER_DIR}" reset --hard origin/stable
+          fi
+          echo "${FLUTTER_DIR}/bin" >> "${GITHUB_PATH}"
+
+      - name: Build Linux release (${{ matrix.arch }})
+        run: |
+          flutter --version
+          flutter config --enable-linux-desktop
+          flutter pub get
+          flutter build linux --release
+
+      - name: Package tar.gz, AppImage, and Flatpak
+        run: |
+          chmod +x packaging/linux/scripts/package_linux.sh
+          bash packaging/linux/scripts/package_linux.sh \
+            "${{ matrix.arch }}" \
+            "build/linux/${{ matrix.flutter_arch }}/release/bundle" \
+            "dist" \
+            "${{ needs.prepare.outputs.version }}"
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux-${{ matrix.arch }}
+          path: |
+            dist/*.tar.gz
+            dist/*.AppImage
+            dist/*.flatpak
+          if-no-files-found: error
+
+  build-android:
+    name: Android (x64 & aarch64)
+    needs: prepare
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Build Android APKs (aarch64 & x64)
+        run: |
+          flutter --version
+          flutter pub get
+          flutter build apk --release --split-per-abi --target-platform=android-arm64,android-x64
+
+      - name: Collect Android artifacts
+        run: |
+          VERSION="${{ needs.prepare.outputs.version }}"
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
+            "dist/calculator-${VERSION}-android-aarch64.apk"
+          cp build/app/outputs/flutter-apk/app-x86_64-release.apk \
+            "dist/calculator-${VERSION}-android-x64.apk"
+          ls -lh dist
+
+      - name: Upload Android artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: dist/*.apk
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish Release Assets
+    needs:
+      - prepare
+      - build-windows
+      - build-macos
+      - build-linux
+      - build-android
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          pattern: release-*
+          merge-multiple: true
+
+      - name: Generate SHA256 checksums
+        working-directory: release-assets
+        run: |
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload consolidated release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: calculator-${{ needs.prepare.outputs.version }}-all-platforms
+          path: release-assets/*
+
+      - name: Attach assets to GitHub Release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          files: release-assets/*
