@@ -78,6 +78,7 @@ class KeyboardHandler {
     bool Function()? isPopupOpenProvider,
     bool Function()? isDrawerOpenProvider,
     bool Function()? isEditableFocusedProvider,
+    VoidCallback? Function()? overlayDismissProvider,
     bool? useMetaModifier,
   }) : _modelProvider = modelProvider ?? (() => di<CalculatorModel>()),
        _pageIdProvider =
@@ -89,6 +90,8 @@ class KeyboardHandler {
        _isDrawerOpenProvider = isDrawerOpenProvider ?? _defaultIsDrawerOpen,
        _isEditableFocusedProvider =
            isEditableFocusedProvider ?? _defaultIsEditableFocused,
+       _overlayDismissProvider =
+           overlayDismissProvider ?? (() => activeOverlayDismissCallback),
        _useMetaModifier = useMetaModifier ?? isMacOS;
 
   /// 全局根 Navigator 弹层跟踪器（需挂载到 MaterialApp.navigatorObservers）
@@ -109,12 +112,28 @@ class KeyboardHandler {
     _converterDelegates.remove(delegate);
   }
 
+  /// 活跃的页面内覆盖层关闭回调栈（例如窄屏历史/记忆底部覆盖层）
+  static final List<VoidCallback> _overlayDismissCallbacks = [];
+
+  static VoidCallback? get activeOverlayDismissCallback =>
+      _overlayDismissCallbacks.isEmpty ? null : _overlayDismissCallbacks.last;
+
+  static void attachOverlayDismiss(VoidCallback callback) {
+    _overlayDismissCallbacks.remove(callback);
+    _overlayDismissCallbacks.add(callback);
+  }
+
+  static void detachOverlayDismiss(VoidCallback callback) {
+    _overlayDismissCallbacks.remove(callback);
+  }
+
   final CalculatorModel Function() _modelProvider;
   final String? Function() _pageIdProvider;
   final void Function(String pageId) _navigateTo;
   final bool Function() _isPopupOpenProvider;
   final bool Function() _isDrawerOpenProvider;
   final bool Function() _isEditableFocusedProvider;
+  final VoidCallback? Function() _overlayDismissProvider;
   final bool _useMetaModifier;
 
   bool _attached = false;
@@ -179,6 +198,15 @@ class KeyboardHandler {
         _isDrawerOpenProvider() ||
         _isEditableFocusedProvider()) {
       return false;
+    }
+
+    // 窄屏历史/记忆覆盖层激活时：Esc 关闭覆盖层，其它计算器快捷键一律阻断不穿透
+    final dismissOverlay = _overlayDismissProvider();
+    if (dismissOverlay != null) {
+      if (event.logicalKey == LogicalKeyboardKey.escape) {
+        dismissOverlay();
+      }
+      return true;
     }
 
     final hw = HardwareKeyboard.instance;

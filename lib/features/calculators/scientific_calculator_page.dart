@@ -50,6 +50,9 @@ class _ScientificCalculatorPageState extends State<ScientificCalculatorPage> {
 
   void _toggleNarrowHistory() {
     if (!mounted) return;
+    final isDocked =
+        MediaQuery.sizeOf(context).width >= kHistoryDockBreakpoint;
+    if (isDocked) return;
     setState(() {
       _narrowOverlayTab = _narrowOverlayTab == HistoryMemoryTab.history
           ? null

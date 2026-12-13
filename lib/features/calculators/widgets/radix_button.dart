@@ -47,66 +47,81 @@ class RadixButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isBin = radix == RadixType.bin;
 
     return GestureDetector(
       onSecondaryTapDown: (d) => _showContextMenu(context, d.globalPosition),
+      onLongPressStart: (d) => _showContextMenu(context, d.globalPosition),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: SizedBox.expand(
-          child: TextButton(
-            onPressed: onPressed,
-            style: CalcButtonStyles.subtle(context),
-            child: Row(
-              children: [
-                const SizedBox(width: 2),
-                // 选中态 3×16px 主题色竖条
-                Container(
-                  width: 3,
-                  height: 16,
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? colorScheme.primary
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(1.5),
-                  ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 26),
+          child: SizedBox(
+            width: double.infinity,
+            child: TextButton(
+              onPressed: onPressed,
+              style: CalcButtonStyles.subtle(context).copyWith(
+                padding: const WidgetStatePropertyAll(
+                  EdgeInsets.symmetric(vertical: 4),
                 ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: 36,
-                  child: Text(
-                    _label,
-                    style: TextStyle(
-                      fontSize: 12,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  const SizedBox(width: 2),
+                  // 选中态 3×16px 主题色竖条
+                  Container(
+                    width: 3,
+                    height: 16,
+                    decoration: BoxDecoration(
                       color: isSelected
-                          ? colorScheme.onSurface
-                          : colorScheme.onSurfaceVariant,
-                      fontWeight: isSelected
-                          ? FontWeight.w600
-                          : FontWeight.normal,
+                          ? colorScheme.primary
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(1.5),
                     ),
                   ),
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    value,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: isSelected
-                          ? colorScheme.onSurface
-                          : colorScheme.onSurfaceVariant,
-                      fontWeight: isSelected
-                          ? FontWeight.w600
-                          : FontWeight.normal,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 36,
+                    child: Text(
+                      _label,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isSelected
+                            ? colorScheme.onSurface
+                            : colorScheme.onSurfaceVariant,
+                        fontWeight: isSelected
+                            ? FontWeight.w600
+                            : FontWeight.normal,
+                      ),
                     ),
-                    textAlign: TextAlign.left,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-                const SizedBox(width: 8),
-              ],
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      value,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: isBin ? 1.25 : null,
+                        color: isSelected
+                            ? colorScheme.onSurface
+                            : colorScheme.onSurfaceVariant,
+                        fontWeight: isSelected
+                            ? FontWeight.w600
+                            : FontWeight.normal,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                      textAlign: TextAlign.left,
+                      softWrap: true,
+                      maxLines: isBin ? null : 2,
+                      overflow: isBin
+                          ? TextOverflow.visible
+                          : TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ),
             ),
           ),
         ),

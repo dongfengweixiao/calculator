@@ -49,6 +49,10 @@ class _StandardCalculatorPageState extends State<StandardCalculatorPage> {
 
   void _toggleNarrowHistory() {
     if (!mounted) return;
+    final isDocked =
+        !_model.isAlwaysOnTop &&
+        MediaQuery.sizeOf(context).width >= kHistoryDockBreakpoint;
+    if (isDocked || _model.isAlwaysOnTop) return;
     setState(() {
       _narrowOverlayTab = _narrowOverlayTab == HistoryMemoryTab.history
           ? null
@@ -80,7 +84,28 @@ class _StandardCalculatorPageState extends State<StandardCalculatorPage> {
 
     final size = MediaQuery.sizeOf(context);
     final isDocked = !isAlwaysOnTop && size.width >= kHistoryDockBreakpoint;
-    final hideStandardFunctions = isAlwaysOnTop && size.height <= 400;
+    // 对标微软计算器 AlwaysOnTop MinWindowHeight="394"：默认 320×394 保留标准函数行，仅小于 394 时折叠
+    final hideStandardFunctions = isAlwaysOnTop && size.height < 394;
+
+    final standardOperators = CalculatorStandardOperators(
+      hasError: hasError,
+      hideStandardFunctions: hideStandardFunctions,
+      onPercent: _model.percent,
+      onClearEntry: _model.clearEntry,
+      onClear: _model.clear,
+      onBackspace: _model.backspace,
+      onReciprocal: _model.reciprocal,
+      onSquare: _model.square,
+      onSquareRoot: _model.squareRoot,
+      onDigit: _model.inputDigit,
+      onDecimal: _model.inputDecimal,
+      onNegate: _model.inputNegate,
+      onDivide: _model.divide,
+      onMultiply: _model.multiply,
+      onSubtract: _model.subtract,
+      onAdd: _model.add,
+      onEquals: _model.equals,
+    );
 
     return Scaffold(
       body: CalculatorBodyWithDock(
@@ -136,66 +161,67 @@ class _StandardCalculatorPageState extends State<StandardCalculatorPage> {
                 ],
               ),
             Expanded(
-              child: LayoutGrid(
-                columnSizes: [1.fr],
-                rowSizes: isAlwaysOnTop
-                    ? [
-                        0.px,
-                        72.fr,
-                        0.px,
-                        308.fr,
-                      ]
-                    : [
+              child: isAlwaysOnTop
+                  ? LayoutGrid(
+                      columnSizes: [1.fr],
+                      rowSizes: [
+                        72.fr, // RowResult
+                        308.fr, // CalculatorStandardOperators
+                      ],
+                      columnGap: 0,
+                      rowGap: 0,
+                      children: [
+                        RowResult(
+                          result: display,
+                          compact: true,
+                          hasError: hasError,
+                          onCopy: _model.copyToClipboard,
+                          onPaste: _model.pasteFromClipboard,
+                        ).withGridPlacement(columnStart: 0, rowStart: 0),
+                        standardOperators.withGridPlacement(
+                          columnStart: 0,
+                          rowStart: 1,
+                        ),
+                      ],
+                    )
+                  : LayoutGrid(
+                      columnSizes: [1.fr],
+                      rowSizes: [
                         22.fr, // RowExpression
                         72.fr, // RowResult
                         32.fr, // RowMemoryControls
                         308.fr, // CalculatorStandardOperators
                       ],
-                columnGap: 0,
-                rowGap: 0,
-                children: [
-                  RowExpression(
-                    expression: expression,
-                  ).withGridPlacement(columnStart: 0, rowStart: 0),
-                  RowResult(
-                    result: display,
-                    compact: isAlwaysOnTop,
-                    hasError: hasError,
-                    onCopy: _model.copyToClipboard,
-                    onPaste: _model.pasteFromClipboard,
-                  ).withGridPlacement(columnStart: 0, rowStart: 1),
-                  RowMemoryControls(
-                    hasMemory: hasMemory,
-                    hasError: hasError,
-                    showMemoryPanelButton: !isDocked,
-                    onMemoryClear: _model.memoryClear,
-                    onMemoryRecall: _model.memoryRecall,
-                    onMemoryAdd: _model.memoryAdd,
-                    onMemorySubtract: _model.memorySubtract,
-                    onMemoryStore: _model.memoryStore,
-                    onMemory: _toggleNarrowMemory,
-                  ).withGridPlacement(columnStart: 0, rowStart: 2),
-                  CalculatorStandardOperators(
-                    hasError: hasError,
-                    hideStandardFunctions: hideStandardFunctions,
-                    onPercent: _model.percent,
-                    onClearEntry: _model.clearEntry,
-                    onClear: _model.clear,
-                    onBackspace: _model.backspace,
-                    onReciprocal: _model.reciprocal,
-                    onSquare: _model.square,
-                    onSquareRoot: _model.squareRoot,
-                    onDigit: _model.inputDigit,
-                    onDecimal: _model.inputDecimal,
-                    onNegate: _model.inputNegate,
-                    onDivide: _model.divide,
-                    onMultiply: _model.multiply,
-                    onSubtract: _model.subtract,
-                    onAdd: _model.add,
-                    onEquals: _model.equals,
-                  ).withGridPlacement(columnStart: 0, rowStart: 3),
-                ],
-              ),
+                      columnGap: 0,
+                      rowGap: 0,
+                      children: [
+                        RowExpression(
+                          expression: expression,
+                        ).withGridPlacement(columnStart: 0, rowStart: 0),
+                        RowResult(
+                          result: display,
+                          compact: false,
+                          hasError: hasError,
+                          onCopy: _model.copyToClipboard,
+                          onPaste: _model.pasteFromClipboard,
+                        ).withGridPlacement(columnStart: 0, rowStart: 1),
+                        RowMemoryControls(
+                          hasMemory: hasMemory,
+                          hasError: hasError,
+                          showMemoryPanelButton: !isDocked,
+                          onMemoryClear: _model.memoryClear,
+                          onMemoryRecall: _model.memoryRecall,
+                          onMemoryAdd: _model.memoryAdd,
+                          onMemorySubtract: _model.memorySubtract,
+                          onMemoryStore: _model.memoryStore,
+                          onMemory: _toggleNarrowMemory,
+                        ).withGridPlacement(columnStart: 0, rowStart: 2),
+                        standardOperators.withGridPlacement(
+                          columnStart: 0,
+                          rowStart: 3,
+                        ),
+                      ],
+                    ),
             ),
           ],
         ),

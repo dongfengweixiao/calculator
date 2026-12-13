@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/services/input/keyboard_handler.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../l10n/l10n.dart';
 import '../calculator_model.dart';
@@ -595,7 +596,9 @@ class _ClearAllFooter extends StatelessWidget {
 }
 
 /// 窄屏模式下的历史/记忆底部覆盖层（模仿微软计算器 Flyout）
-class NarrowHistoryMemoryOverlay extends StatelessWidget {
+///
+/// 挂载期间自动向 [KeyboardHandler] 注册覆盖层守卫，拦截底层计算器快捷键并支持按 `Esc` 关闭。
+class NarrowHistoryMemoryOverlay extends StatefulWidget {
   const NarrowHistoryMemoryOverlay({
     super.key,
     required this.activeTab,
@@ -630,6 +633,27 @@ class NarrowHistoryMemoryOverlay extends StatelessWidget {
   final bool allowMemoryMath;
 
   @override
+  State<NarrowHistoryMemoryOverlay> createState() =>
+      _NarrowHistoryMemoryOverlayState();
+}
+
+class _NarrowHistoryMemoryOverlayState
+    extends State<NarrowHistoryMemoryOverlay> {
+  void _handleDismiss() => widget.onDismiss();
+
+  @override
+  void initState() {
+    super.initState();
+    KeyboardHandler.attachOverlayDismiss(_handleDismiss);
+  }
+
+  @override
+  void dispose() {
+    KeyboardHandler.detachOverlayDismiss(_handleDismiss);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final sheetBg = isDark ? const Color(0xFF2C2C2C) : const Color(0xFFF9F9F9);
@@ -642,7 +666,7 @@ class NarrowHistoryMemoryOverlay extends StatelessWidget {
           children: [
             Positioned.fill(
               child: GestureDetector(
-                onTap: onDismiss,
+                onTap: widget.onDismiss,
                 child: Container(color: scrimColor),
               ),
             ),
@@ -661,27 +685,27 @@ class NarrowHistoryMemoryOverlay extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: HistoryMemoryPanel(
-                    historyItems: historyItems,
-                    memoryItems: memoryItems,
-                    showHistoryTab: activeTab == HistoryMemoryTab.history,
+                    historyItems: widget.historyItems,
+                    memoryItems: widget.memoryItems,
+                    showHistoryTab: widget.activeTab == HistoryMemoryTab.history,
                     showTabBar: false,
-                    initialTab: activeTab,
-                    hasError: hasError,
-                    allowMemoryMath: allowMemoryMath,
+                    initialTab: widget.activeTab,
+                    hasError: widget.hasError,
+                    allowMemoryMath: widget.allowMemoryMath,
                     onSelectHistory: (idx) {
-                      onSelectHistory(idx);
-                      onDismiss();
+                      widget.onSelectHistory(idx);
+                      widget.onDismiss();
                     },
-                    onRemoveHistory: onRemoveHistory,
-                    onClearHistory: onClearHistory,
+                    onRemoveHistory: widget.onRemoveHistory,
+                    onClearHistory: widget.onClearHistory,
                     onRecallMemory: (idx) {
-                      onRecallMemory(idx);
-                      onDismiss();
+                      widget.onRecallMemory(idx);
+                      widget.onDismiss();
                     },
-                    onAddMemory: onAddMemory,
-                    onSubtractMemory: onSubtractMemory,
-                    onClearMemoryAt: onClearMemoryAt,
-                    onClearAllMemory: onClearAllMemory,
+                    onAddMemory: widget.onAddMemory,
+                    onSubtractMemory: widget.onSubtractMemory,
+                    onClearMemoryAt: widget.onClearMemoryAt,
+                    onClearAllMemory: widget.onClearAllMemory,
                   ),
                 ),
               ),

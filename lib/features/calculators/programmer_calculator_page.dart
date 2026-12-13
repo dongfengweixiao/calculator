@@ -93,7 +93,7 @@ class _ProgrammerCalculatorPageState extends State<ProgrammerCalculatorPage> {
                 rowSizes: [
                   22.fr, // RowExpression
                   72.fr, // RowResult
-                  96.fr, // CalculatorProgrammerOperators
+                  auto, // CalculatorProgrammerOperators（允许 64 位 BIN 完整换行展开）
                   32.fr, // ProgrammerMemoryControls
                   268.fr, // RadixOperators / BitFlipPanel
                 ],
