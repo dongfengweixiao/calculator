@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,8 +7,7 @@ import '../../core/theme/app_icons.dart';
 import '../../l10n/l10n.dart';
 import '../calculators/widgets/shared_buttons.dart';
 import 'date_calculation_engine.dart';
-
-enum _DateCalcMode { difference, addSubtract }
+import 'date_calculation_model.dart';
 
 /// 日期计算页面（模仿微软计算器 DateCalculator.xaml）
 ///
@@ -15,34 +15,60 @@ enum _DateCalcMode { difference, addSubtract }
 /// 1. 日期之间的相隔时间（年/月/周/天 + 总天数）
 /// 2. 添加或减去天数（添加/减去 年/月/日）
 class DateCalculationPage extends StatefulWidget {
-  const DateCalculationPage({super.key});
+  const DateCalculationPage({super.key, this.model});
+
+  final DateCalculationModel? model;
+
+  /// 当前活跃日期计算页面的结果复制回调（供 Ctrl+C / Cmd+C 调用）
+  static VoidCallback? activeCopyCallback;
 
   @override
   State<DateCalculationPage> createState() => _DateCalculationPageState();
 }
 
 class _DateCalculationPageState extends State<DateCalculationPage> {
-  _DateCalcMode _mode = _DateCalcMode.difference;
+  DateCalculationModel get _model =>
+      widget.model ?? DateCalculationModel.session;
 
-  // 日期差值模式状态
-  late DateTime _diffFrom;
-  late DateTime _diffTo;
-
-  // 添加/减去天数模式状态
-  late DateTime _offsetFrom;
-  bool _isAdd = true;
-  int _years = 0;
-  int _months = 0;
-  int _days = 0;
+  String _currentPrimaryResult = '';
 
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    _diffFrom = today;
-    _diffTo = today;
-    _offsetFrom = today;
+    DateCalculationPage.activeCopyCallback = _copyCurrentResult;
+  }
+
+  @override
+  void dispose() {
+    if (DateCalculationPage.activeCopyCallback == _copyCurrentResult) {
+      DateCalculationPage.activeCopyCallback = null;
+    }
+    super.dispose();
+  }
+
+  Future<void> _copyCurrentResult() async {
+    if (_currentPrimaryResult.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: _currentPrimaryResult));
+  }
+
+  Future<void> _showResultCopyMenu(
+    BuildContext context,
+    Offset globalPos,
+    String text,
+  ) async {
+    if (text.isEmpty) return;
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final choice = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(
+        Rect.fromLTWH(globalPos.dx, globalPos.dy, 0, 0),
+        Offset.zero & overlay.size,
+      ),
+      items: [PopupMenuItem(value: 'copy', child: Text(context.l10n.copy))],
+    );
+    if (choice == 'copy') {
+      await Clipboard.setData(ClipboardData(text: text));
+    }
   }
 
   Future<void> _pickDate({
@@ -56,7 +82,7 @@ class _DateCalculationPageState extends State<DateCalculationPage> {
       lastDate: DateTime(2550, 12, 31),
     );
     if (picked != null && mounted) {
-      setState(() => onSelected(picked));
+      onSelected(picked);
     }
   }
 
@@ -115,54 +141,56 @@ class _DateCalculationPageState extends State<DateCalculationPage> {
 
     return Scaffold(
       appBar: HeaderBar(adaptive: true, title: Text(l10n.dateCalculationMode)),
-      body: Align(
-        alignment: Alignment.topLeft,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: isWide ? 456 : double.infinity,
-          ),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // 模式选择下拉框
-                DropdownButtonHideUnderline(
-                  child: DropdownButton<_DateCalcMode>(
-                    value: _mode,
-                    isDense: true,
-                    icon: const Padding(
-                      padding: EdgeInsets.only(left: 8),
-                      child: Icon(CalculatorIcons.downArrow, size: 12),
-                    ),
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                    items: [
-                      DropdownMenuItem(
-                        value: _DateCalcMode.difference,
-                        child: Text(l10n.differenceBetweenDates),
+      body: ListenableBuilder(
+        listenable: _model,
+        builder: (context, _) => Align(
+          alignment: Alignment.topLeft,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: isWide ? 456 : double.infinity,
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  DropdownButtonHideUnderline(
+                    child: DropdownButton<DateCalcMode>(
+                      value: _model.mode,
+                      isDense: true,
+                      icon: const Padding(
+                        padding: EdgeInsets.only(left: 8),
+                        child: Icon(CalculatorIcons.downArrow, size: 12),
                       ),
-                      DropdownMenuItem(
-                        value: _DateCalcMode.addSubtract,
-                        child: Text(l10n.addOrSubtractDays),
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) {
-                        setState(() => _mode = value);
-                      }
-                    },
+                      items: [
+                        DropdownMenuItem(
+                          value: DateCalcMode.difference,
+                          child: Text(l10n.differenceBetweenDates),
+                        ),
+                        DropdownMenuItem(
+                          value: DateCalcMode.addSubtract,
+                          child: Text(l10n.addOrSubtractDays),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          _model.setMode(value);
+                        }
+                      },
+                    ),
                   ),
-                ),
-                const SizedBox(height: 24),
-                if (_mode == _DateCalcMode.difference)
-                  _buildDifferenceSection(context, resultFontSize)
-                else
-                  _buildAddSubtractSection(context, resultFontSize),
-              ],
+                  const SizedBox(height: 24),
+                  if (_model.mode == DateCalcMode.difference)
+                    _buildDifferenceSection(context, resultFontSize)
+                  else
+                    _buildAddSubtractSection(context, resultFontSize),
+                ],
+              ),
             ),
           ),
         ),
@@ -173,7 +201,12 @@ class _DateCalculationPageState extends State<DateCalculationPage> {
   Widget _buildDifferenceSection(BuildContext context, double resultFontSize) {
     final l10n = context.l10n;
     final colorScheme = Theme.of(context).colorScheme;
-    final diff = DateCalculationEngine.calculateDifference(_diffFrom, _diffTo);
+    final diff = DateCalculationEngine.calculateDifference(
+      _model.diffFrom,
+      _model.diffTo,
+    );
+    final primaryText = _formatDiffPrimary(context, diff);
+    _currentPrimaryResult = primaryText;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -181,31 +214,37 @@ class _DateCalculationPageState extends State<DateCalculationPage> {
         _FieldCaption(l10n.fromDate),
         const SizedBox(height: 4),
         _DatePickerTrigger(
-          label: _formatShortDate(context, _diffFrom),
+          label: _formatShortDate(context, _model.diffFrom),
           onPressed: () => _pickDate(
-            initialDate: _diffFrom,
-            onSelected: (d) => _diffFrom = d,
+            initialDate: _model.diffFrom,
+            onSelected: _model.setDiffFrom,
           ),
         ),
         const SizedBox(height: 20),
         _FieldCaption(l10n.toDate),
         const SizedBox(height: 4),
         _DatePickerTrigger(
-          label: _formatShortDate(context, _diffTo),
+          label: _formatShortDate(context, _model.diffTo),
           onPressed: () => _pickDate(
-            initialDate: _diffTo,
-            onSelected: (d) => _diffTo = d,
+            initialDate: _model.diffTo,
+            onSelected: _model.setDiffTo,
           ),
         ),
         const SizedBox(height: 24),
         _FieldCaption(l10n.difference),
         const SizedBox(height: 6),
-        SelectableText(
-          _formatDiffPrimary(context, diff),
-          style: TextStyle(
-            fontSize: resultFontSize,
-            fontWeight: FontWeight.w600,
-            color: colorScheme.onSurface,
+        GestureDetector(
+          onSecondaryTapDown: (d) =>
+              _showResultCopyMenu(context, d.globalPosition, primaryText),
+          onLongPressStart: (d) =>
+              _showResultCopyMenu(context, d.globalPosition, primaryText),
+          child: SelectableText(
+            primaryText,
+            style: TextStyle(
+              fontSize: resultFontSize,
+              fontWeight: FontWeight.w600,
+              color: colorScheme.onSurface,
+            ),
           ),
         ),
         if (diff.hasLargerUnits) ...[
@@ -226,12 +265,16 @@ class _DateCalculationPageState extends State<DateCalculationPage> {
     final l10n = context.l10n;
     final colorScheme = Theme.of(context).colorScheme;
     final resultDate = DateCalculationEngine.addOrSubtract(
-      from: _offsetFrom,
-      isAdd: _isAdd,
-      years: _years,
-      months: _months,
-      days: _days,
+      from: _model.offsetFrom,
+      isAdd: _model.isAdd,
+      years: _model.years,
+      months: _model.months,
+      days: _model.days,
     );
+    final resultText = resultDate != null
+        ? _formatLongDate(context, resultDate)
+        : l10n.dateOutOfBounds;
+    _currentPrimaryResult = resultDate != null ? resultText : '';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -239,23 +282,23 @@ class _DateCalculationPageState extends State<DateCalculationPage> {
         _FieldCaption(l10n.fromDate),
         const SizedBox(height: 4),
         _DatePickerTrigger(
-          label: _formatShortDate(context, _offsetFrom),
+          label: _formatShortDate(context, _model.offsetFrom),
           onPressed: () => _pickDate(
-            initialDate: _offsetFrom,
-            onSelected: (d) => _offsetFrom = d,
+            initialDate: _model.offsetFrom,
+            onSelected: _model.setOffsetFrom,
           ),
         ),
         const SizedBox(height: 20),
         RadioGroup<bool>(
-          groupValue: _isAdd,
+          groupValue: _model.isAdd,
           onChanged: (value) {
-            if (value != null) setState(() => _isAdd = value);
+            if (value != null) _model.setIsAdd(value);
           },
           child: Row(
             children: [
               InkWell(
                 borderRadius: BorderRadius.circular(4),
-                onTap: () => setState(() => _isAdd = true),
+                onTap: () => _model.setIsAdd(true),
                 child: Padding(
                   padding: const EdgeInsets.only(right: 12, top: 4, bottom: 4),
                   child: Row(
@@ -274,7 +317,7 @@ class _DateCalculationPageState extends State<DateCalculationPage> {
               const SizedBox(width: 12),
               InkWell(
                 borderRadius: BorderRadius.circular(4),
-                onTap: () => setState(() => _isAdd = false),
+                onTap: () => _model.setIsAdd(false),
                 child: Padding(
                   padding: const EdgeInsets.only(right: 12, top: 4, bottom: 4),
                   child: Row(
@@ -299,24 +342,24 @@ class _DateCalculationPageState extends State<DateCalculationPage> {
             Expanded(
               child: _NumberOffsetDropdown(
                 label: l10n.years,
-                value: _years,
-                onChanged: (v) => setState(() => _years = v),
+                value: _model.years,
+                onChanged: _model.setYears,
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: _NumberOffsetDropdown(
                 label: l10n.months,
-                value: _months,
-                onChanged: (v) => setState(() => _months = v),
+                value: _model.months,
+                onChanged: _model.setMonths,
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: _NumberOffsetDropdown(
                 label: l10n.days,
-                value: _days,
-                onChanged: (v) => setState(() => _days = v),
+                value: _model.days,
+                onChanged: _model.setDays,
               ),
             ),
           ],
@@ -324,14 +367,22 @@ class _DateCalculationPageState extends State<DateCalculationPage> {
         const SizedBox(height: 24),
         _FieldCaption(l10n.dateLabel),
         const SizedBox(height: 6),
-        SelectableText(
-          resultDate != null
-              ? _formatLongDate(context, resultDate)
-              : l10n.dateOutOfBounds,
-          style: TextStyle(
-            fontSize: resultFontSize,
-            fontWeight: FontWeight.w600,
-            color: colorScheme.onSurface,
+        GestureDetector(
+          onSecondaryTapDown: resultDate == null
+              ? null
+              : (d) =>
+                    _showResultCopyMenu(context, d.globalPosition, resultText),
+          onLongPressStart: resultDate == null
+              ? null
+              : (d) =>
+                    _showResultCopyMenu(context, d.globalPosition, resultText),
+          child: SelectableText(
+            resultText,
+            style: TextStyle(
+              fontSize: resultFontSize,
+              fontWeight: FontWeight.w600,
+              color: colorScheme.onSurface,
+            ),
           ),
         ),
       ],
