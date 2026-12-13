@@ -40,14 +40,10 @@ dependencies:
     sdk: flutter
   intl: ^0.20.3
   material_ui: ^1.0.0
-  package_info_plus: ^10.2.2
-  safe_change_notifier: ^0.4.0+1
-  shared_preferences: ^2.5.6
-  system_theme: ^3.3.0
-  url_launcher: ^6.3.3
-  wincalc_engine: ^0.1.1
-  window_manager: ^0.5.2
   nativeapi_flutter: ^0.6.3
+  safe_change_notifier: ^0.4.0+1
+  system_theme: ^3.3.0
+  wincalc_engine: ^0.1.1
 
 dev_dependencies:
   flutter_lints: ^6.0.0
