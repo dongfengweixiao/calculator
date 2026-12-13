@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/view/routing_manager.dart';
 import '../../extensions/build_context_x.dart';
-import '../../extensions/target_platform_x.dart';
 import '../../l10n/l10n.dart';
 import 'global_keys.dart';
 import 'nav_back_button.dart';
@@ -60,9 +59,7 @@ class HeaderBar extends StatelessWidget
         : false;
 
     final scaffoldState = masterScaffoldKey.currentState;
-    final isDrawerOpen = isMacOS
-        ? (scaffoldState?.isEndDrawerOpen ?? false)
-        : (scaffoldState?.isDrawerOpen ?? false);
+    final isDrawerOpen = scaffoldState?.isDrawerOpen ?? false;
 
     if (leadingOverride != null) {
       leading = leadingOverride;
@@ -150,11 +147,7 @@ class SidebarButton extends StatelessWidget {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
         ),
         onPressed: () {
-          if (isMacOS) {
-            masterScaffoldKey.currentState?.openEndDrawer();
-          } else {
-            masterScaffoldKey.currentState?.openDrawer();
-          }
+          masterScaffoldKey.currentState?.openDrawer();
         },
         icon: const Icon(Icons.menu_rounded, size: 18),
       ),

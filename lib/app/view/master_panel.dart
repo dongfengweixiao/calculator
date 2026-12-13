@@ -2,7 +2,6 @@ import 'package:flutter_it/flutter_it.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../common/view/global_keys.dart';
-import '../../extensions/target_platform_x.dart';
 import '../../l10n/l10n.dart';
 import 'create_master_items.dart';
 import 'master_tile.dart';
@@ -37,11 +36,7 @@ class MasterPanel extends StatelessWidget {
                         ),
                       ),
                       onPressed: () {
-                        if (isMacOS) {
-                          masterScaffoldKey.currentState?.closeEndDrawer();
-                        } else {
-                          masterScaffoldKey.currentState?.closeDrawer();
-                        }
+                        masterScaffoldKey.currentState?.closeDrawer();
                       },
                     ),
                 ],
