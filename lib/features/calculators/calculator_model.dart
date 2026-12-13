@@ -87,14 +87,14 @@ class CalculatorModel extends SafeChangeNotifier {
   ShiftType _shiftType = ShiftType.arithmetic;
   ShiftType get shiftType => _shiftType;
 
-  int _value = 0;
-  int get value => _value;
-
   AngleMode _angleMode = AngleMode.degree;
   AngleMode get angleMode => _angleMode;
 
   bool _isFtoEActive = false;
   bool get isFtoEActive => _isFtoEActive;
+
+  bool _isFtoEEnabled = true;
+  bool get isFtoEEnabled => _isFtoEEnabled;
 
   List<CalculatorHistoryEntry> _historyItems = const [];
   List<CalculatorHistoryEntry> get historyItems => _historyItems;
@@ -124,7 +124,6 @@ class CalculatorModel extends SafeChangeNotifier {
       _rawBinary64 = _service.getBinaryDisplay();
       _selectedRadix = _radixFromEngine(_service.getRadix());
       _wordSize = _wordSizeFromEngine(_service.getWordSize());
-      _value = int.tryParse(_decValue.replaceAll(',', '')) ?? 0;
 
       // 程序员模式选中 BIN 且非错误状态时，主显示区使用格式化后的二进制字符串
       if (!_hasError && _selectedRadix == RadixType.bin) {
@@ -146,6 +145,10 @@ class CalculatorModel extends SafeChangeNotifier {
         2 => AngleMode.grads,
         _ => AngleMode.degree,
       };
+      // 对标微软计算器：刚加载历史记录后临时禁用 F-E，直到下一次输入
+      _isFtoEEnabled = !_service.isInHistoryLoadMode();
+    } else {
+      _isFtoEEnabled = true;
     }
 
     // 同步历史记录（程序员模式无历史；其余模式仅在显式变更或条目数变化时全量读取）
@@ -203,6 +206,11 @@ class CalculatorModel extends SafeChangeNotifier {
       setAlwaysOnTop(false);
     }
     if (!force && _currentMode == mode) return;
+    // 离开科学模式前向引擎关闭 F-E，防止再次切回科学模式时 CEngine m_nFE 仍残留为 Scientific
+    if (_currentMode == CalculatorMode.scientific && _isFtoEActive) {
+      _service.sendCommand(CMD_FE);
+      _isFtoEActive = false;
+    }
     _currentMode = mode;
     _isFtoEActive = false;
     _service.setMode(mode);
@@ -292,15 +300,21 @@ class CalculatorModel extends SafeChangeNotifier {
     _refresh(refreshHistory: true);
   }
 
-  // 清除
+  // 清除（CEngine 的 C/CE 不会复位 m_nFE，需像微软计算器一样先向引擎补发 CMD_FE）
   void clear() {
-    _isFtoEActive = false;
+    if (_isFtoEActive) {
+      _service.sendCommand(CMD_FE);
+      _isFtoEActive = false;
+    }
     _service.sendCommand(CMD_CLEAR);
     _refresh();
   }
 
   void clearEntry() {
-    _isFtoEActive = false;
+    if (_isFtoEActive) {
+      _service.sendCommand(CMD_FE);
+      _isFtoEActive = false;
+    }
     _service.sendCommand(CMD_CENTR);
     _refresh();
   }
@@ -392,11 +406,6 @@ class CalculatorModel extends SafeChangeNotifier {
     _refresh();
   }
 
-  void invert() {
-    _service.sendCommand(CMD_INV);
-    _refresh();
-  }
-
   void abs() {
     _service.sendCommand(CMD_ABS);
     _refresh();
@@ -449,6 +458,7 @@ class CalculatorModel extends SafeChangeNotifier {
   }
 
   void ftoE() {
+    if (_hasError || !_isFtoEEnabled) return;
     _service.sendCommand(CMD_FE);
     _isFtoEActive = !_isFtoEActive;
     _refresh();
@@ -658,6 +668,10 @@ class CalculatorModel extends SafeChangeNotifier {
   }
 
   void setRadix(RadixType radix) {
+    // 对标微软计算器：错误态下切换进制先清错，否则 CEngine 会忽略进制切换命令
+    if (_hasError) {
+      _service.sendCommand(CMD_CLEAR);
+    }
     _service.setRadix(_radixToEngine(radix));
     _refresh(refreshMemory: true);
   }

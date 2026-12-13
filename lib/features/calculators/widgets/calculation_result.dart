@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:wincalc_engine/wincalc_engine.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../l10n/l10n.dart';
-import '../error_localization.dart';
 
 /// 计算结果显示组件（模仿微软计算器 CalculationResult）
 ///
@@ -147,7 +147,10 @@ class _CalculationResultState extends State<CalculationResult> {
         ? 34.0
         : (screenHeight >= 800 ? 64.0 : 46.0);
     final displayText = widget.hasError
-        ? localizeCalculatorError(context.l10n, widget.result)
+        ? CalculatorErrorLocalizer.localizeDisplay(
+            widget.result,
+            Localizations.localeOf(context),
+          )
         : widget.result;
     final textDirection = Directionality.of(context);
     final textScaler = MediaQuery.textScalerOf(context);

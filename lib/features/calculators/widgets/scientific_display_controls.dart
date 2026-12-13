@@ -11,6 +11,7 @@ class ScientificDisplayControls extends StatelessWidget {
   final VoidCallback? onFtoE;
   final AngleMode angleMode;
   final bool isFtoEActive;
+  final bool isFtoEEnabled;
   final bool hasError;
 
   const ScientificDisplayControls({
@@ -21,6 +22,7 @@ class ScientificDisplayControls extends StatelessWidget {
     this.onFtoE,
     this.angleMode = AngleMode.degree,
     this.isFtoEActive = false,
+    this.isFtoEEnabled = true,
     this.hasError = false,
   });
 
@@ -53,7 +55,7 @@ class ScientificDisplayControls extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 1),
                   child: FtoEButton(
-                    onPressed: hasError ? null : onFtoE,
+                    onPressed: (hasError || !isFtoEEnabled) ? null : onFtoE,
                     isActive: isFtoEActive,
                   ),
                 ),

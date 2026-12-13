@@ -74,6 +74,9 @@ class _ScientificCalculatorPageState extends State<ScientificCalculatorPage> {
     final isFtoEActive = watchPropertyValue(
       (CalculatorModel m) => m.isFtoEActive,
     );
+    final isFtoEEnabled = watchPropertyValue(
+      (CalculatorModel m) => m.isFtoEEnabled,
+    );
     final parenCount = watchPropertyValue((CalculatorModel m) => m.parenCount);
     final hasError = watchPropertyValue((CalculatorModel m) => m.hasError);
     final hasMemory = watchPropertyValue((CalculatorModel m) => m.hasMemory);
@@ -147,6 +150,7 @@ class _ScientificCalculatorPageState extends State<ScientificCalculatorPage> {
                     onGrads: _model.grads,
                     onFtoE: _model.ftoE,
                     isFtoEActive: isFtoEActive,
+                    isFtoEEnabled: isFtoEEnabled,
                   ).withGridPlacement(columnStart: 0, rowStart: 2),
                   RowMemoryControls(
                     hasMemory: hasMemory,
