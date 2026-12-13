@@ -822,10 +822,10 @@ packages:
     dependency: transitive
     description:
       name: watch_it
-      sha256: "623695dc6d108e4f317827bf61632c31da4282547879e9a92a90a15538872f9c"
+      sha256: "158698da124ac8b0c91af37bbe2f48bf36fd53ec7f2292bfa339d72860cba336"
       url: "https://pub.dev"
     source: hosted
-    version: "2.5.0"
+    version: "2.6.0"
   watcher:
     dependency: transitive
     description:
