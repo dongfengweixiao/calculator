@@ -3,7 +3,6 @@ import 'package:flutter_it/flutter_it.dart';
 import 'package:flutter_layout_grid/flutter_layout_grid.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:wincalc_engine/wincalc_engine.dart';
 
 import '../../app/view/create_master_items.dart';
 import '../../common/view/header_bar.dart';
@@ -74,8 +73,7 @@ class _UnitConverterPageState extends State<UnitConverterPage>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final l10n = WincalcLocalizations.of(context);
-    _model.updateLocale(l10n);
+    _model.updateLocale(Localizations.localeOf(context));
   }
 
   @override
@@ -85,7 +83,7 @@ class _UnitConverterPageState extends State<UnitConverterPage>
         oldWidget.type != widget.type) {
       _model.dispose();
       _model = _createModel();
-      _model.updateLocale(WincalcLocalizations.of(context));
+      _model.updateLocale(Localizations.localeOf(context));
     }
   }
 

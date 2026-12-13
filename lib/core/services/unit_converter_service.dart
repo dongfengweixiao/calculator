@@ -1,9 +1,6 @@
-import 'dart:ffi';
-import 'package:ffi/ffi.dart';
-import 'package:logging/logging.dart';
+import 'dart:ui';
+
 import 'package:wincalc_engine/wincalc_engine.dart';
-// ignore: implementation_imports
-import 'package:wincalc_engine/src/l10n_switch.dart';
 
 import '../utils/unit_icons.dart';
 
@@ -14,10 +11,10 @@ class ConverterUnit {
   final String abbreviation;
   final bool isWhimsical;
 
-  /// 本地化后的单位名称，由 [UnitConverterService.setLocale] 填充
+  /// 本地化后的单位名称
   String localizedName;
 
-  /// 本地化后的单位缩写，由 [UnitConverterService.setLocale] 填充
+  /// 本地化后的单位缩写
   String localizedAbbreviation;
 
   ConverterUnit({
@@ -45,40 +42,27 @@ class ConverterCategory {
   });
 }
 
-/// Simple unit converter service - follows Microsoft Calculator architecture
+/// Unit converter service wrapping `wincalc_engine 0.1.0`'s high-level [UnitConverter].
 class UnitConverterService {
-  static final log = Logger('UnitConverterService');
+  static const int maxInputDigits = 15;
 
-  Pointer<UnitConverterInstance>? _converter;
-  bool _isInitialized = false;
-
-  /// Current category
+  UnitConverter? _converter;
   ConverterCategory? _currentCategory;
 
-  /// Whimsical unit IDs reported dynamically by the native engine for current category
-  final Set<int> _whimsicalUnitIds = {};
-
-  bool _switchedActive = false;
+  /// Current category metadata indexed by localized unit name (including whimsical units)
+  /// so suggested values returned by [UnitConverter.getSuggestedValue] resolve their ID/icon.
+  final Map<String, ({int id, bool isWhimsical})> _unitMetaByName = {};
 
   ConverterUnit? _fromType;
   ConverterUnit? _toType;
 
-  /// Display values
   String _currentDisplay = '0';
   String _returnDisplay = '0';
 
-  /// 当前本地化实例
-  WincalcLocalizations? _l10n;
-
-  /// 设置本地化实例，并刷新当前类别的单位本地化名称
-  void setLocale(WincalcLocalizations l10n) {
-    if (_l10n?.localeName == l10n.localeName) return;
-    _l10n = l10n;
-    _localizeUnits();
-  }
+  Locale? _locale;
 
   /// Whether the converter is initialized
-  bool get isInitialized => _isInitialized;
+  bool get isInitialized => _converter != null && !_converter!.isDisposed;
 
   /// Current category
   ConverterCategory? get currentCategory => _currentCategory;
@@ -89,18 +73,39 @@ class UnitConverterService {
   /// Current to unit
   ConverterUnit? get toUnit => _toType;
 
+  /// Whether the active category supports negative values (from engine)
+  bool get supportsNegative =>
+      isInitialized && _converter!.currentCategorySupportsNegative;
+
+  /// 设置本地化区域，并刷新当前类别的单位本地化名称与元数据索引
+  void setLocale(Locale locale) {
+    if (_locale == locale) return;
+    _locale = locale;
+    final conv = _converter;
+    if (conv != null && !conv.isDisposed) {
+      conv.setLocaleFromLocale(locale);
+      _refreshLocalizedNames();
+    }
+  }
+
   /// Initialize the converter with a specific category and optional saved unit IDs
   void initialize({
     int categoryId = 11,
     int? initialFromUnitId,
     int? initialToUnitId,
+    Locale? locale,
   }) {
-    if (_isInitialized) {
+    if (isInitialized) {
       dispose();
     }
-    _converter = unit_converter_create();
-    _isInitialized = true;
-    _switchedActive = false;
+    final conv = UnitConverter();
+    _converter = conv;
+    if (locale != null) {
+      _locale = locale;
+    }
+    if (_locale != null) {
+      conv.setLocaleFromLocale(_locale!);
+    }
     _setCategory(
       categoryId,
       initialFromUnitId: initialFromUnitId,
@@ -110,72 +115,26 @@ class UnitConverterService {
 
   /// Dispose the converter
   void dispose() {
-    if (_isInitialized && _converter != null) {
-      unit_converter_destroy(_converter!);
-      _converter = null;
-      _isInitialized = false;
-      _currentCategory = null;
-      _whimsicalUnitIds.clear();
-      _fromType = null;
-      _toType = null;
-      _switchedActive = false;
-    }
+    _converter?.dispose();
+    _converter = null;
+    _currentCategory = null;
+    _unitMetaByName.clear();
+    _fromType = null;
+    _toType = null;
   }
 
-  /// Get all available categories
-  List<ConverterCategory> getAllCategories() {
-    if (!_isInitialized) {
-      throw StateError('UnitConverterService not initialized');
-    }
-
-    final categories = <ConverterCategory>[];
-    final categoryCount = unit_converter_get_category_count(_converter!);
-
-    for (int i = 0; i < categoryCount; i++) {
-      final nameBuffer = calloc<Char>(256);
-      try {
-        final length = unit_converter_get_category_name(
-          _converter!,
-          i,
-          nameBuffer,
-          256,
-        );
-        final name = nameBuffer.cast<Utf8>().toDartString(length: length);
-        final id = unit_converter_get_category_id(_converter!, i);
-
-        // Temporarily set category to get units
-        final currentCat = unit_converter_get_current_category(_converter!);
-        unit_converter_set_category(_converter!, id);
-
-        // Get units for this category
-        final units = _getUnitsForCategory();
-
-        // Restore previous category
-        if (currentCat >= 0) {
-          unit_converter_set_category(_converter!, currentCat);
-        }
-
-        categories.add(ConverterCategory(id: id, name: name, units: units));
-      } finally {
-        calloc.free(nameBuffer);
-      }
-    }
-
-    return categories;
-  }
-
-  /// Set the current category, honoring native engine defaults unless saved IDs are provided
   void _setCategory(
     int categoryId, {
     int? initialFromUnitId,
     int? initialToUnitId,
   }) {
-    if (!_isInitialized) {
+    final conv = _converter;
+    if (conv == null || conv.isDisposed) {
       throw StateError('UnitConverterService not initialized');
     }
 
-    unit_converter_set_category(_converter!, categoryId);
-    final units = _getUnitsForCategory();
+    conv.setCategory(categoryId);
+    final units = _loadUnitsForCurrentCategory();
     _currentCategory = ConverterCategory(
       id: categoryId,
       name: _getCategoryName(categoryId),
@@ -183,8 +142,8 @@ class UnitConverterService {
     );
 
     if (units.isNotEmpty) {
-      final engineFromId = unit_converter_get_from_unit(_converter!);
-      final engineToId = unit_converter_get_to_unit(_converter!);
+      final engineFromId = conv.fromUnit;
+      final engineToId = conv.toUnit;
 
       ConverterUnit? findById(int? id) {
         if (id == null) return null;
@@ -195,9 +154,7 @@ class UnitConverterService {
       }
 
       final chosenFrom =
-          findById(initialFromUnitId) ??
-          findById(engineFromId) ??
-          units[0];
+          findById(initialFromUnitId) ?? findById(engineFromId) ?? units[0];
       final chosenTo =
           findById(initialToUnitId) ??
           findById(engineToId) ??
@@ -207,239 +164,174 @@ class UnitConverterService {
       _toType = chosenTo;
 
       if (chosenFrom.id != engineFromId) {
-        unit_converter_set_from_unit(_converter!, chosenFrom.id);
+        conv.setFromUnit(chosenFrom.id);
       }
       if (chosenTo.id != engineToId) {
-        unit_converter_set_to_unit(_converter!, chosenTo.id);
+        conv.setToUnit(chosenTo.id);
       }
 
-      _localizeUnits();
       _readCurrentValues();
     }
   }
 
-  /// Get category name by ID
   String _getCategoryName(int categoryId) {
-    final nameBuffer = calloc<Char>(256);
-    try {
-      final categoryCount = unit_converter_get_category_count(_converter!);
-      for (int i = 0; i < categoryCount; i++) {
-        if (unit_converter_get_category_id(_converter!, i) == categoryId) {
-          final length = unit_converter_get_category_name(
-            _converter!,
-            i,
-            nameBuffer,
-            256,
-          );
-          return nameBuffer.cast<Utf8>().toDartString(length: length);
-        }
+    final conv = _converter;
+    if (conv == null || conv.isDisposed) return 'Unknown';
+    final count = conv.categoryCount;
+    for (int i = 0; i < count; i++) {
+      if (conv.getCategoryId(i) == categoryId) {
+        return conv.getCategoryName(i);
       }
-      return 'Unknown';
-    } finally {
-      calloc.free(nameBuffer);
     }
+    return 'Unknown';
   }
 
-  /// Get all units for the current category (excluding whimsical units from dropdowns)
-  List<ConverterUnit> _getUnitsForCategory() {
+  List<ConverterUnit> _loadUnitsForCurrentCategory() {
+    final conv = _converter!;
     final units = <ConverterUnit>[];
-    _whimsicalUnitIds.clear();
-    final unitCount = unit_converter_get_unit_count(_converter!);
+    _unitMetaByName.clear();
 
-    final categoryId = unit_converter_get_current_category(_converter!);
-    log.fine('=== Units in Category $categoryId ===');
+    final count = conv.unitCount;
+    for (int i = 0; i < count; i++) {
+      final id = conv.getUnitId(i);
+      final name = conv.getUnitName(i);
+      final abbr = conv.getUnitAbbreviation(i);
+      final isWhimsical = conv.isUnitWhimsical(i) || UnitIcons.isWhimsical(id);
 
-    for (int i = 0; i < unitCount; i++) {
-      final nameBuffer = calloc<Char>(256);
-      final abbrBuffer = calloc<Char>(64);
+      _unitMetaByName[name] = (id: id, isWhimsical: isWhimsical);
 
-      try {
-        final nameLength = unit_converter_get_unit_name(
-          _converter!,
-          i,
-          nameBuffer,
-          256,
-        );
-        final abbrLength = unit_converter_get_unit_abbreviation(
-          _converter!,
-          i,
-          abbrBuffer,
-          64,
-        );
-        final id = unit_converter_get_unit_id(_converter!, i);
-        final isWhimsical = unit_converter_is_unit_whimsical(_converter!, i) != 0;
+      if (isWhimsical) continue;
 
-        final name = nameBuffer.cast<Utf8>().toDartString(length: nameLength);
-        final abbr = abbrBuffer.cast<Utf8>().toDartString(length: abbrLength);
-
-        log.fine(
-          '  Unit ID: $id, Name: "$name", Abbr: "$abbr", IsWhimsical: $isWhimsical',
-        );
-
-        if (isWhimsical) {
-          _whimsicalUnitIds.add(id);
-          continue;
-        }
-
-        units.add(
-          ConverterUnit(
-            id: id,
-            name: name,
-            abbreviation: abbr,
-            isWhimsical: false,
-          ),
-        );
-      } finally {
-        calloc.free(nameBuffer);
-        calloc.free(abbrBuffer);
-      }
+      units.add(
+        ConverterUnit(
+          id: id,
+          name: name,
+          abbreviation: abbr,
+          isWhimsical: false,
+        ),
+      );
     }
 
-    log.fine('=====================================\n');
     return units;
   }
 
-  /// Re-hydrate engine active input buffer from [_currentDisplay] when needed after swap
-  void _syncEngineInputIfSwitched({required bool allowNegative}) {
-    if (!_switchedActive) return;
-    _replayValueToEngine(_currentDisplay, allowNegative: allowNegative);
-  }
+  void _refreshLocalizedNames() {
+    final conv = _converter;
+    final category = _currentCategory;
+    if (conv == null || conv.isDisposed || category == null) return;
 
-  /// Feed a validated numeric string into the engine's current active buffer
-  void _replayValueToEngine(String display, {required bool allowNegative}) {
-    final cleaned = display.replaceAll(',', '').replaceAll(' ', '').trim();
-    unit_converter_send_command(_converter!, UNIT_CMD_CLEAR);
-    if (cleaned.isEmpty || cleaned == '0') return;
+    _unitMetaByName.clear();
+    final unitById = {for (final u in category.units) u.id: u};
+    final count = conv.unitCount;
+    for (int i = 0; i < count; i++) {
+      final id = conv.getUnitId(i);
+      final name = conv.getUnitName(i);
+      final abbr = conv.getUnitAbbreviation(i);
+      final isWhimsical = conv.isUnitWhimsical(i) || UnitIcons.isWhimsical(id);
+      _unitMetaByName[name] = (id: id, isWhimsical: isWhimsical);
 
-    final isNegative = cleaned.startsWith('-');
-    final start = (isNegative || cleaned.startsWith('+')) ? 1 : 0;
-
-    // 科学计数法等非纯小数字符串不逐字符回放（避免破坏指数），保持清零由新输入覆盖
-    var fedAny = false;
-    var seenDecimal = false;
-    for (int i = start; i < cleaned.length; i++) {
-      final ch = cleaned[i];
-      final code = ch.codeUnitAt(0);
-      if (code >= 48 && code <= 57) {
-        unit_converter_send_command(_converter!, code - 48);
-        fedAny = true;
-      } else if (ch == '.' && !seenDecimal) {
-        seenDecimal = true;
-        unit_converter_send_command(_converter!, UNIT_CMD_DECIMAL);
-        fedAny = true;
-      } else {
-        // 包含科学计数法 e/E 等字符，回退清零
-        unit_converter_send_command(_converter!, UNIT_CMD_CLEAR);
-        return;
+      final existing = unitById[id];
+      if (existing != null) {
+        existing.localizedName = name;
+        existing.localizedAbbreviation = abbr;
       }
     }
-    if (fedAny && isNegative && allowNegative) {
-      unit_converter_send_command(_converter!, UNIT_CMD_NEGATE);
-    }
   }
 
-  /// Set the current unit selections
+  /// Set the current unit selections.
+  /// Only updates the changed unit(s) so native `m_switchedActive` is set strictly
+  /// when the source (`from`) unit changes, matching Microsoft Calculator.
   void setUnits({required int fromUnitId, required int toUnitId}) {
-    if (!_isInitialized) return;
-
+    final conv = _converter;
     final category = _currentCategory;
-    if (category == null) return;
+    if (conv == null || conv.isDisposed || category == null) return;
 
-    final wasSwitched = _switchedActive;
-    if (wasSwitched) {
-      // 交换后引擎内部 m_currentDisplay 可能为空，先将当前激活值回填再重新换算
-      _syncEngineInputIfSwitched(allowNegative: true);
-    }
+    final prevFromId = _fromType?.id;
+    final prevToId = _toType?.id;
 
     _fromType = category.units.firstWhere((u) => u.id == fromUnitId);
     _toType = category.units.firstWhere((u) => u.id == toUnitId);
 
-    unit_converter_set_from_unit(_converter!, fromUnitId);
-    unit_converter_set_to_unit(_converter!, toUnitId);
+    if (fromUnitId != prevFromId) {
+      conv.setFromUnit(fromUnitId);
+    }
+    if (toUnitId != prevToId) {
+      conv.setToUnit(toUnitId);
+    }
 
     _readCurrentValues();
-    // 对标微软计算器：切换单位后下次数字输入重新开始
-    _switchedActive = true;
   }
 
-  /// Switch active field (when user clicks the other input)
-  void switchActive([String? newValue]) {
-    if (!_isInitialized) return;
+  /// Switch active field using `wincalc_engine 0.1.0`'s fixed `swapUnits()`,
+  /// which forwards the current target value and recalculates suggested values.
+  void switchActive() {
+    final conv = _converter;
+    if (conv == null || conv.isDisposed) return;
 
-    unit_converter_swap_units(_converter!);
+    conv.swapUnits();
 
     final tempUnit = _fromType;
     _fromType = _toType;
     _toType = tempUnit;
 
-    // 同步交换显示值：原目标值成为新的当前激活值，原源值成为目标值
-    final previousFrom = _currentDisplay;
-    _currentDisplay = newValue ?? _returnDisplay;
-    _returnDisplay = previousFrom;
-
-    _switchedActive = true;
+    _readCurrentValues();
   }
 
-  /// Send a digit command to the converter
+  /// Send a digit command to the converter (native engine handles `m_switchedActive`)
   void sendDigit(int digit) {
-    if (!_isInitialized) return;
+    final conv = _converter;
+    if (conv == null || conv.isDisposed) return;
+    if (digit < 0 || digit > 9) return;
 
-    if (digit >= 0 && digit <= 9) {
-      if (_switchedActive) {
-        _switchedActive = false;
-        unit_converter_send_command(_converter!, UNIT_CMD_CLEAR);
-      }
-
-      unit_converter_send_command(_converter!, digit);
-      _readCurrentValues();
-    }
+    conv.sendCommand(digit);
+    _readCurrentValues();
   }
 
   /// Send a decimal point command
   void sendDecimal() {
-    if (!_isInitialized) return;
+    final conv = _converter;
+    if (conv == null || conv.isDisposed) return;
 
-    if (_switchedActive) {
-      _switchedActive = false;
-      unit_converter_send_command(_converter!, UNIT_CMD_CLEAR);
-    }
-
-    unit_converter_send_command(_converter!, UNIT_CMD_DECIMAL);
+    conv.sendCommand(UNIT_CMD_DECIMAL);
     _readCurrentValues();
   }
 
-  /// Send a negate command (对标微软计算器：切换焦点后按 ± 直接对当前值取反，不清零)
+  /// Send a negate command (native engine preserves value without clearing on negate)
   void sendNegate() {
-    if (!_isInitialized) return;
+    final conv = _converter;
+    if (conv == null || conv.isDisposed) return;
 
-    if (_switchedActive) {
-      _syncEngineInputIfSwitched(allowNegative: true);
-      _switchedActive = false;
-    }
-
-    unit_converter_send_command(_converter!, UNIT_CMD_NEGATE);
+    conv.sendCommand(UNIT_CMD_NEGATE);
     _readCurrentValues();
   }
 
-  /// Send a backspace command (对标微软计算器：刚切换焦点后按退格先清空为 0)
+  /// Send a backspace command
   void sendBackspace() {
-    if (!_isInitialized) return;
+    final conv = _converter;
+    if (conv == null || conv.isDisposed) return;
 
-    if (_switchedActive) {
-      _switchedActive = false;
-      unit_converter_send_command(_converter!, UNIT_CMD_CLEAR);
-      _readCurrentValues();
-      return;
-    }
-
-    unit_converter_send_command(_converter!, UNIT_CMD_BACKSPACE);
+    conv.sendCommand(UNIT_CMD_BACKSPACE);
     _readCurrentValues();
   }
 
-  /// Validate and parse numeric text suitable for the unit converter.
-  /// Returns cleaned digits/decimal (with optional leading '-') or null if invalid.
+  /// Send a clear command
+  void sendClear() {
+    final conv = _converter;
+    if (conv == null || conv.isDisposed) return;
+
+    conv.sendCommand(UNIT_CMD_CLEAR);
+    _readCurrentValues();
+  }
+
+  /// Validate and normalize numeric text suitable for the unit converter.
+  /// Supports Unicode minus `\u2212`, strips commas/spaces/trailing `=`,
+  /// enforces the 15-digit input limit, and rejects invalid text.
   static String? sanitizePasteText(String text, {bool allowNegative = false}) {
-    final cleaned = text.replaceAll(',', '').replaceAll(' ', '').trim();
+    final cleaned = text
+        .replaceAll('\u2212', '-')
+        .replaceAll(RegExp(r'[\s,]'), '')
+        .replaceFirst(RegExp(r'=$'), '')
+        .trim();
     if (cleaned.isEmpty) return null;
 
     var start = 0;
@@ -455,21 +347,20 @@ class UnitConverterService {
     final body = cleaned.substring(start);
     if (body.isEmpty) return null;
 
-    var hasDigit = false;
+    var digitCount = 0;
     var dotCount = 0;
     for (int i = 0; i < body.length; i++) {
       final code = body.codeUnitAt(i);
       if (code >= 48 && code <= 57) {
-        hasDigit = true;
+        digitCount++;
       } else if (code == 46) {
-        // '.'
         dotCount++;
         if (dotCount > 1) return null;
       } else {
         return null;
       }
     }
-    if (!hasDigit) return null;
+    if (digitCount == 0 || digitCount > maxInputDigits) return null;
 
     return isNegative ? '-$body' : body;
   }
@@ -477,7 +368,8 @@ class UnitConverterService {
   /// Paste numeric text into the converter.
   /// Returns false without mutating state if the clipboard text is not a valid number.
   bool pasteText(String text, {bool allowNegative = false}) {
-    if (!_isInitialized) return false;
+    final conv = _converter;
+    if (conv == null || conv.isDisposed) return false;
 
     final sanitized = sanitizePasteText(text, allowNegative: allowNegative);
     if (sanitized == null) return false;
@@ -485,78 +377,33 @@ class UnitConverterService {
     final isNegative = sanitized.startsWith('-');
     final body = isNegative ? sanitized.substring(1) : sanitized;
 
-    unit_converter_send_command(_converter!, UNIT_CMD_CLEAR);
-    _switchedActive = false;
+    conv.sendCommand(UNIT_CMD_CLEAR);
 
     for (int i = 0; i < body.length; i++) {
       final ch = body[i];
       if (ch == '.') {
-        unit_converter_send_command(_converter!, UNIT_CMD_DECIMAL);
+        conv.sendCommand(UNIT_CMD_DECIMAL);
       } else {
-        unit_converter_send_command(_converter!, ch.codeUnitAt(0) - 48);
+        conv.sendCommand(ch.codeUnitAt(0) - 48);
       }
     }
     if (isNegative && allowNegative) {
-      unit_converter_send_command(_converter!, UNIT_CMD_NEGATE);
+      conv.sendCommand(UNIT_CMD_NEGATE);
     }
     _readCurrentValues();
     return true;
   }
 
-  /// Send a clear command
-  void sendClear() {
-    if (!_isInitialized) return;
-
-    unit_converter_send_command(_converter!, UNIT_CMD_CLEAR);
-    _switchedActive = false;
-    _readCurrentValues();
-  }
-
-  /// Read current values from the native converter
   void _readCurrentValues() {
-    final fromBuffer = calloc<Char>(256);
-    final toBuffer = calloc<Char>(256);
-    try {
-      final fromLength = unit_converter_get_from_value(
-        _converter!,
-        fromBuffer,
-        256,
-      );
-      final toLength = unit_converter_get_to_value(_converter!, toBuffer, 256);
-
-      _currentDisplay = fromLength > 0
-          ? fromBuffer.cast<Utf8>().toDartString(length: fromLength)
-          : '0';
-      _returnDisplay = toLength > 0
-          ? toBuffer.cast<Utf8>().toDartString(length: toLength)
-          : '0';
-    } finally {
-      calloc.free(fromBuffer);
-      calloc.free(toBuffer);
-    }
+    final conv = _converter!;
+    final from = conv.fromValue;
+    final to = conv.toValue;
+    _currentDisplay = from.isNotEmpty ? from : '0';
+    _returnDisplay = to.isNotEmpty ? to : '0';
   }
 
-  /// Get the current from value (what user is typing)
-  String getFromValue() {
-    if (!_isInitialized) return '0';
-    return _currentDisplay;
-  }
-
-  /// Get the current to value (conversion result)
-  String getToValue() {
-    if (!_isInitialized) return '0';
-    return _returnDisplay;
-  }
-
-  /// Reset the converter
-  void reset() {
-    if (!_isInitialized) return;
-
-    unit_converter_reset(_converter!);
-    _switchedActive = false;
-    _currentDisplay = '0';
-    _returnDisplay = '0';
-  }
+  String getFromValue() => isInitialized ? _currentDisplay : '0';
+  String getToValue() => isInitialized ? _returnDisplay : '0';
 
   /// Parse a formatted suggested value string (handling commas/spaces) to double?
   static double? parseSuggestedValue(String raw) {
@@ -564,68 +411,47 @@ class UnitConverterService {
     return double.tryParse(normalized);
   }
 
-  /// Get suggested values from the converter
-  /// Returns a list of maps containing 'value', 'unit', 'unitId', and 'isWhimsical' for each suggestion
+  /// Get suggested values ordered like Microsoft Calculator:
+  /// regular unit suggestions first, followed by at most 1 whimsical unit at the end.
   List<Map<String, dynamic>> getSuggestedValues() {
-    if (!_isInitialized) return const [];
+    final conv = _converter;
+    if (conv == null || conv.isDisposed) return const [];
 
-    final suggestions = <Map<String, dynamic>>[];
-    final count = unit_converter_get_suggested_count(_converter!);
+    final regular = <Map<String, dynamic>>[];
+    Map<String, dynamic>? bestWhimsical;
+    final count = conv.suggestedCount;
 
     for (int i = 0; i < count; i++) {
-      final valueBuffer = calloc<Char>(256);
-      final unitBuffer = calloc<Char>(256);
+      final (rawValue, localizedUnit) = conv.getSuggestedValue(i);
+      final value = rawValue.trim();
+      if (value.isEmpty) continue;
 
-      try {
-        // result is the unitId, not length!
-        final unitId = unit_converter_get_suggested_value(
-          _converter!,
-          i,
-          valueBuffer,
-          256,
-          unitBuffer,
-          256,
-        );
+      final valueNum = parseSuggestedValue(value);
+      if (valueNum != null && valueNum == 0) continue;
 
-        if (unitId < 0) continue;
+      final meta = _unitMetaByName[localizedUnit];
+      final unitId = meta?.id ?? -1;
+      final isWhimsical =
+          (meta?.isWhimsical ?? false) || UnitIcons.isWhimsical(unitId);
 
-        final value = valueBuffer.cast<Utf8>().toDartString().trim();
-        final unit = unitBuffer.cast<Utf8>().toDartString();
-        if (value.isEmpty) continue;
+      final entry = <String, dynamic>{
+        'value': value,
+        'valueNum': valueNum ?? 0.0,
+        'unit': localizedUnit,
+        'unitId': unitId,
+        'isWhimsical': isWhimsical,
+      };
 
-        // 解析前剔除千位分隔符，避免 >= 1,000 的建议值被误判为 0 而丢弃
-        final valueNum = parseSuggestedValue(value);
-        if (valueNum != null && valueNum == 0) continue;
-
-        final isWhimsical =
-            _whimsicalUnitIds.contains(unitId) || UnitIcons.isWhimsical(unitId);
-
-        final localizedUnit = _l10n?.getByKey(unit) ?? unit;
-
-        suggestions.add({
-          'value': value,
-          'valueNum': valueNum ?? 0.0,
-          'unit': localizedUnit,
-          'unitId': unitId,
-          'isWhimsical': isWhimsical,
-        });
-      } catch (_) {
-        continue;
-      } finally {
-        calloc.free(valueBuffer);
-        calloc.free(unitBuffer);
+      if (isWhimsical) {
+        bestWhimsical ??= entry;
+      } else {
+        regular.add(entry);
       }
     }
 
-    return suggestions;
-  }
-
-  /// 根据 l10n 实例刷新当前类别中所有单位的本地化名称
-  void _localizeUnits() {
-    if (_l10n == null || _currentCategory == null) return;
-    for (final unit in _currentCategory!.units) {
-      unit.localizedName = _l10n!.getByKey(unit.name);
-      unit.localizedAbbreviation = _l10n!.getByKey(unit.abbreviation);
+    if (bestWhimsical != null) {
+      regular.add(bestWhimsical);
     }
+    return regular;
   }
 }

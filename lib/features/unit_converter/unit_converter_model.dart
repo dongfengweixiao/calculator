@@ -1,5 +1,6 @@
+import 'dart:ui';
+
 import 'package:safe_change_notifier/safe_change_notifier.dart';
-import 'package:wincalc_engine/wincalc_engine.dart';
 
 import '../../core/services/unit_converter_service.dart';
 
@@ -53,13 +54,13 @@ class UnitConverterModel extends SafeChangeNotifier {
 
   String get activeValue => _isRow1Selected ? _value1 : _value2;
 
-  String? _lastLocaleName;
+  Locale? _lastLocale;
 
   /// 当语言环境变更时更新单位和建议文本本地化（在 didChangeDependencies 中调用，而非 build）
-  void updateLocale(WincalcLocalizations l10n) {
-    if (_lastLocaleName == l10n.localeName) return;
-    _lastLocaleName = l10n.localeName;
-    _service.setLocale(l10n);
+  void updateLocale(Locale locale) {
+    if (_lastLocale == locale) return;
+    _lastLocale = locale;
+    _service.setLocale(locale);
     _refreshSnapshot();
   }
 
