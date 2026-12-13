@@ -40,22 +40,28 @@ class AppTitleBar extends StatelessWidget with WatchItMixin {
         child: Row(
           children: [
             if (isMacOS) const SizedBox(width: 72),
-            if (isAlwaysOnTop)
-              Tooltip(
-                message: l10n.backToFullView,
-                child: SizedBox(
-                  width: 46,
-                  height: height,
-                  child: TextButton(
-                    onPressed: () => di<CalculatorModel>().setAlwaysOnTop(false),
-                    style: CalcButtonStyles.subtle(context),
-                    child: const Icon(
-                      CalculatorIcons.exitAlwaysOnTop,
-                      size: 14,
-                    ),
-                  ),
-                ),
-              ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              child: isAlwaysOnTop
+                  ? Tooltip(
+                      message: l10n.backToFullView,
+                      child: SizedBox(
+                        width: 46,
+                        height: height,
+                        child: TextButton(
+                          onPressed: () =>
+                              di<CalculatorModel>().setAlwaysOnTop(false),
+                          style: CalcButtonStyles.subtle(context),
+                          child: const Icon(
+                            CalculatorIcons.exitAlwaysOnTop,
+                            size: 14,
+                          ),
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
             Expanded(
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
@@ -76,32 +82,38 @@ class AppTitleBar extends StatelessWidget with WatchItMixin {
                       left: isAlwaysOnTop ? 4 : 16,
                       right: 8,
                     ),
-                    child: isAlwaysOnTop
-                        ? const SizedBox.shrink()
-                        : Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Image.asset(
-                                'assets/logo.png',
-                                width: 16,
-                                height: 16,
-                                filterQuality: FilterQuality.medium,
-                              ),
-                              const SizedBox(width: 12),
-                              Flexible(
-                                child: Text(
-                                  l10n.appTitle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.normal,
-                                    color: fgColor,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 180),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      child: isAlwaysOnTop
+                          ? const SizedBox.shrink(key: ValueKey('aot-title'))
+                          : Row(
+                              key: const ValueKey('full-title'),
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Image.asset(
+                                  'assets/logo.png',
+                                  width: 16,
+                                  height: 16,
+                                  filterQuality: FilterQuality.medium,
+                                ),
+                                const SizedBox(width: 12),
+                                Flexible(
+                                  child: Text(
+                                    l10n.appTitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.normal,
+                                      color: fgColor,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
+                              ],
+                            ),
+                    ),
                   ),
                 ),
               ),
@@ -174,30 +186,39 @@ class _TitleBarWindowControlsState extends State<_TitleBarWindowControls>
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (!widget.compact)
-          _TitleBarControlButton(
-            icon: Icons.remove,
-            iconSize: 14,
-            foregroundColor: widget.foregroundColor,
-            height: widget.height,
-            onPressed: () => windowManager.minimize(),
-          ),
-        if (!widget.compact)
-          _TitleBarControlButton(
-            icon: _isMaximized
-                ? Icons.filter_none_rounded
-                : Icons.crop_square_rounded,
-            iconSize: _isMaximized ? 11 : 13,
-            foregroundColor: widget.foregroundColor,
-            height: widget.height,
-            onPressed: () async {
-              if (_isMaximized) {
-                await windowManager.unmaximize();
-              } else {
-                await windowManager.maximize();
-              }
-            },
-          ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          child: widget.compact
+              ? const SizedBox.shrink()
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _TitleBarControlButton(
+                      icon: Icons.remove,
+                      iconSize: 14,
+                      foregroundColor: widget.foregroundColor,
+                      height: widget.height,
+                      onPressed: () => windowManager.minimize(),
+                    ),
+                    _TitleBarControlButton(
+                      icon: _isMaximized
+                          ? Icons.filter_none_rounded
+                          : Icons.crop_square_rounded,
+                      iconSize: _isMaximized ? 11 : 13,
+                      foregroundColor: widget.foregroundColor,
+                      height: widget.height,
+                      onPressed: () async {
+                        if (_isMaximized) {
+                          await windowManager.unmaximize();
+                        } else {
+                          await windowManager.maximize();
+                        }
+                      },
+                    ),
+                  ],
+                ),
+        ),
         _TitleBarControlButton(
           icon: Icons.close_rounded,
           iconSize: 15,

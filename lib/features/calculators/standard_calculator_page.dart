@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_layout_grid/flutter_layout_grid.dart';
 import 'package:flutter_it/flutter_it.dart';
 
 import '../../app_config.dart';
@@ -110,114 +109,156 @@ class _StandardCalculatorPageState extends State<StandardCalculatorPage> {
         hasError: hasError,
         narrowOverlayTab: isAlwaysOnTop ? null : _narrowOverlayTab,
         onDismissOverlay: () => setState(() => _narrowOverlayTab = null),
-        mainContent: Column(
-          children: [
-            if (!isAlwaysOnTop)
-              HeaderBar(
-                title: Text(l10n.standardMode),
-                titleTrailing: AppConfig.windowManagerImplemented
-                    ? Tooltip(
-                        message: l10n.keepOnTop,
-                        child: SizedBox(
-                          width: 32,
-                          height: 32,
-                          child: TextButton(
-                            onPressed: _model.toggleAlwaysOnTop,
-                            style: CalcButtonStyles.subtle(context),
-                            child: const Icon(
-                              CalculatorIcons.keepOnTop,
-                              size: 15,
-                            ),
-                          ),
-                        ),
-                      )
-                    : null,
-                actions: [
-                  if (!isDocked)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: Tooltip(
-                        message: l10n.historyTab,
-                        child: SizedBox(
-                          width: 36,
-                          height: 36,
-                          child: TextButton(
-                            onPressed: _toggleNarrowHistory,
-                            style: CalcButtonStyles.subtle(context),
-                            child: const Icon(
-                              CalculatorIcons.history,
-                              size: 16,
-                            ),
+        mainContent: TweenAnimationBuilder<double>(
+          // fullViewFactor: 1.0 = 标准完整视图，0.0 = 置顶紧凑迷你视图
+          tween: Tween<double>(end: isAlwaysOnTop ? 0.0 : 1.0),
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          builder: (context, t, _) {
+            // 过渡中段加入轻微缩放弹性，强化从标准界面缩放至置顶小界面/返回完整视图的视觉连贯性
+            final transitionScale = 1.0 - 0.03 * (4.0 * t * (1.0 - t));
+
+            return Transform.scale(
+              scale: transitionScale,
+              alignment: Alignment.topCenter,
+              child: Column(
+                children: [
+                  if (t > 0.001)
+                    ClipRect(
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        heightFactor: t,
+                        child: Opacity(
+                          opacity: t.clamp(0.0, 1.0),
+                          child: HeaderBar(
+                            title: Text(l10n.standardMode),
+                            titleTrailing: AppConfig.windowManagerImplemented
+                                ? Tooltip(
+                                    message: l10n.keepOnTop,
+                                    child: SizedBox(
+                                      width: 32,
+                                      height: 32,
+                                      child: TextButton(
+                                        onPressed: _model.toggleAlwaysOnTop,
+                                        style: CalcButtonStyles.subtle(context),
+                                        child: const Icon(
+                                          CalculatorIcons.keepOnTop,
+                                          size: 15,
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                : null,
+                            actions: [
+                              AnimatedSize(
+                                duration: const Duration(milliseconds: 200),
+                                curve: Curves.easeOutCubic,
+                                child: isDocked
+                                    ? const SizedBox.shrink()
+                                    : Padding(
+                                        padding: const EdgeInsets.only(
+                                          right: 6,
+                                        ),
+                                        child: Tooltip(
+                                          message: l10n.historyTab,
+                                          child: SizedBox(
+                                            width: 36,
+                                            height: 36,
+                                            child: TextButton(
+                                              onPressed: _toggleNarrowHistory,
+                                              style: CalcButtonStyles.subtle(
+                                                context,
+                                              ),
+                                              child: const Icon(
+                                                CalculatorIcons.history,
+                                                size: 16,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
                     ),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final availHeight = constraints.maxHeight;
+                        final totalWeight = 380.0 + 54.0 * t;
+                        final exprHeight = t > 0.001
+                            ? availHeight * (22.0 * t) / totalWeight
+                            : 0.0;
+                        final resultHeight = availHeight * 72.0 / totalWeight;
+                        final memHeight = t > 0.001
+                            ? availHeight * (32.0 * t) / totalWeight
+                            : 0.0;
+                        final opsHeight =
+                            (availHeight -
+                                    exprHeight -
+                                    resultHeight -
+                                    memHeight)
+                                .clamp(0.0, availHeight);
+
+                        return Column(
+                          children: [
+                            if (exprHeight > 0.5)
+                              SizedBox(
+                                height: exprHeight,
+                                child: ClipRect(
+                                  child: Opacity(
+                                    opacity: t.clamp(0.0, 1.0),
+                                    child: RowExpression(
+                                      expression: expression,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            SizedBox(
+                              height: resultHeight,
+                              child: RowResult(
+                                result: display,
+                                compact: isAlwaysOnTop,
+                                hasError: hasError,
+                                onCopy: _model.copyToClipboard,
+                                onPaste: _model.pasteFromClipboard,
+                              ),
+                            ),
+                            if (memHeight > 0.5)
+                              SizedBox(
+                                height: memHeight,
+                                child: ClipRect(
+                                  child: Opacity(
+                                    opacity: t.clamp(0.0, 1.0),
+                                    child: RowMemoryControls(
+                                      hasMemory: hasMemory,
+                                      hasError: hasError,
+                                      showMemoryPanelButton: !isDocked,
+                                      onMemoryClear: _model.memoryClear,
+                                      onMemoryRecall: _model.memoryRecall,
+                                      onMemoryAdd: _model.memoryAdd,
+                                      onMemorySubtract: _model.memorySubtract,
+                                      onMemoryStore: _model.memoryStore,
+                                      onMemory: _toggleNarrowMemory,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            SizedBox(
+                              height: opsHeight,
+                              child: standardOperators,
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
                 ],
               ),
-            Expanded(
-              child: isAlwaysOnTop
-                  ? LayoutGrid(
-                      columnSizes: [1.fr],
-                      rowSizes: [
-                        72.fr, // RowResult
-                        308.fr, // CalculatorStandardOperators
-                      ],
-                      columnGap: 0,
-                      rowGap: 0,
-                      children: [
-                        RowResult(
-                          result: display,
-                          compact: true,
-                          hasError: hasError,
-                          onCopy: _model.copyToClipboard,
-                          onPaste: _model.pasteFromClipboard,
-                        ).withGridPlacement(columnStart: 0, rowStart: 0),
-                        standardOperators.withGridPlacement(
-                          columnStart: 0,
-                          rowStart: 1,
-                        ),
-                      ],
-                    )
-                  : LayoutGrid(
-                      columnSizes: [1.fr],
-                      rowSizes: [
-                        22.fr, // RowExpression
-                        72.fr, // RowResult
-                        32.fr, // RowMemoryControls
-                        308.fr, // CalculatorStandardOperators
-                      ],
-                      columnGap: 0,
-                      rowGap: 0,
-                      children: [
-                        RowExpression(
-                          expression: expression,
-                        ).withGridPlacement(columnStart: 0, rowStart: 0),
-                        RowResult(
-                          result: display,
-                          compact: false,
-                          hasError: hasError,
-                          onCopy: _model.copyToClipboard,
-                          onPaste: _model.pasteFromClipboard,
-                        ).withGridPlacement(columnStart: 0, rowStart: 1),
-                        RowMemoryControls(
-                          hasMemory: hasMemory,
-                          hasError: hasError,
-                          showMemoryPanelButton: !isDocked,
-                          onMemoryClear: _model.memoryClear,
-                          onMemoryRecall: _model.memoryRecall,
-                          onMemoryAdd: _model.memoryAdd,
-                          onMemorySubtract: _model.memorySubtract,
-                          onMemoryStore: _model.memoryStore,
-                          onMemory: _toggleNarrowMemory,
-                        ).withGridPlacement(columnStart: 0, rowStart: 2),
-                        standardOperators.withGridPlacement(
-                          columnStart: 0,
-                          rowStart: 3,
-                        ),
-                      ],
-                    ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );

@@ -1,5 +1,6 @@
-import 'dart:ui';
+import 'dart:async';
 
+import 'package:flutter/animation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -23,6 +24,8 @@ class AlwaysOnTopController {
   static const Size defaultAotSize = Size(320, 394);
   static const Size minAotSize = Size(240, 260);
   static const Size minNormalSize = Size(320, 500);
+  static const Duration _resizeDuration = Duration(milliseconds: 200);
+  static const Duration _frameStep = Duration(milliseconds: 14);
 
   final WindowManager _wm;
   final SharedPreferences _sp;
@@ -68,28 +71,55 @@ class AlwaysOnTopController {
         final aotH =
             _sp.getInt(SPKeys.aotWindowHeight)?.toDouble() ??
             defaultAotSize.height;
+        final targetSize = Size(
+          aotW.clamp(minAotSize.width, 800.0),
+          aotH.clamp(minAotSize.height, 800.0),
+        );
 
         await _wm.setAlwaysOnTop(true);
         await _wm.setMinimumSize(minAotSize);
-        await _wm.setSize(
-          Size(
-            aotW.clamp(minAotSize.width, 800.0),
-            aotH.clamp(minAotSize.height, 800.0),
-          ),
-        );
+        await _animateWindowSize(_savedNormalSize!, targetSize);
       } else {
         _sizeListener.isAlwaysOnTop = false;
         await _wm.setAlwaysOnTop(false);
-        await _wm.setMinimumSize(minNormalSize);
         if (_savedNormalSize != null) {
-          await _wm.setSize(_savedNormalSize!);
+          final currentSize = await _wm.getSize();
+          final targetSize = Size(
+            _savedNormalSize!.width.clamp(minNormalSize.width, 4096.0),
+            _savedNormalSize!.height.clamp(minNormalSize.height, 4096.0),
+          );
+          await _animateWindowSize(currentSize, targetSize);
           _savedNormalSize = null;
         }
+        // 在窗口平滑放大完成后再恢复普通最小尺寸约束，避免动画开始前瞬间跳变
+        await _wm.setMinimumSize(minNormalSize);
       }
     } catch (_) {
       // 忽略底层平台窗口 API 的偶发异常，确保状态恢复
     } finally {
       _sizeListener.suspendSaving = false;
+    }
+  }
+
+  Future<void> _animateWindowSize(Size from, Size to) async {
+    if ((from.width - to.width).abs() < 1 &&
+        (from.height - to.height).abs() < 1) {
+      await _wm.setSize(to);
+      return;
+    }
+
+    final totalMs = _resizeDuration.inMilliseconds;
+    final sw = Stopwatch()..start();
+    while (sw.elapsedMilliseconds < totalMs) {
+      if (_pendingTarget != null) return;
+      final t = (sw.elapsedMilliseconds / totalMs).clamp(0.0, 1.0);
+      final eased = Curves.easeOutCubic.transform(t);
+      final next = Size.lerp(from, to, eased)!;
+      await _wm.setSize(next);
+      await Future<void>.delayed(_frameStep);
+    }
+    if (_pendingTarget == null) {
+      await _wm.setSize(to);
     }
   }
 }
