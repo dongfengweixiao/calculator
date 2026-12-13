@@ -24,7 +24,6 @@ class MasterDetailPage extends StatelessWidget {
     );
 
     return Scaffold(
-      resizeToAvoidBottomInset: isMobile ? false : null,
       key: masterScaffoldKey,
       endDrawer: isMacOS ? drawer : null,
       drawer: isMacOS ? null : drawer,

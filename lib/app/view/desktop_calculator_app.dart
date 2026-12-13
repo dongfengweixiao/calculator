@@ -4,7 +4,6 @@ import 'package:flutter_it/flutter_it.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wincalc_engine/wincalc_engine.dart';
 
-import '../../app_config.dart';
 import '../../common/view/theme.dart';
 import '../../common/view/ui_constants.dart';
 import '../../core/services/input/keyboard_handler.dart';
@@ -36,7 +35,7 @@ class DesktopCalculatorApp extends StatelessWidget with WatchItMixin {
         WincalcLocalizations.delegate,
       ],
       supportedLocales: supportedLocales,
-      onGenerateTitle: (context) => AppConfig.appTitle,
+      onGenerateTitle: (context) => context.l10n.appTitle,
       home: const MouseAndKeyboardCommandWrapper(child: DesktopHomePage()),
       scrollBehavior: const MaterialScrollBehavior().copyWith(
         dragDevices: {

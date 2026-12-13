@@ -15,13 +15,6 @@ class SettingsModel extends SafeChangeNotifier {
 
   final SettingsService _service;
 
-  int _scrollIndex = 0;
-  int get scrollIndex => _scrollIndex;
-  set scrollIndex(int value) {
-    _scrollIndex = value;
-    notifyListeners();
-  }
-
   StreamSubscription<bool>? _propertiesChangedSub;
 
   int get themeIndex => _service.getInt(SPKeys.themeIndex) ?? 0;
@@ -45,11 +38,6 @@ class SettingsModel extends SafeChangeNotifier {
 
   void setIconSetIndex(int value) =>
       _service.setValue(SPKeys.iconSetIndex, value);
-
-  bool get useMoreAnimations =>
-      _service.getBool(SPKeys.useMoreAnimations) ?? false;
-  void setUseMoreAnimations(bool value) =>
-      _service.setValue(SPKeys.useMoreAnimations, value);
 
   bool get saveWindowSize => _service.getBool(SPKeys.saveWindowSize) ?? false;
   void setSaveWindowSize(bool value) =>

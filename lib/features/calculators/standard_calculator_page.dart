@@ -4,7 +4,6 @@ import 'package:flutter_it/flutter_it.dart';
 
 import '../../app_config.dart';
 import '../../common/view/header_bar.dart';
-import '../../core/services/calculator_service.dart';
 import '../../core/theme/app_icons.dart';
 import '../../l10n/l10n.dart';
 import 'calculator_model.dart';
@@ -32,11 +31,7 @@ class _StandardCalculatorPageState extends State<StandardCalculatorPage> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _model.setMode(CalculatorMode.standard);
-      _model.onToggleHistoryPanel = _toggleNarrowHistory;
-    });
+    _model.onToggleHistoryPanel = _toggleNarrowHistory;
   }
 
   @override
@@ -119,7 +114,6 @@ class _StandardCalculatorPageState extends State<StandardCalculatorPage> {
           children: [
             if (!isAlwaysOnTop)
               HeaderBar(
-                adaptive: true,
                 title: Text(l10n.standardMode),
                 titleTrailing: AppConfig.windowManagerImplemented
                     ? Tooltip(

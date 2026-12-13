@@ -3,7 +3,6 @@ import 'package:flutter_layout_grid/flutter_layout_grid.dart';
 import 'package:flutter_it/flutter_it.dart';
 
 import '../../common/view/header_bar.dart';
-import '../../core/services/calculator_service.dart';
 import '../../core/theme/app_icons.dart';
 import '../../l10n/l10n.dart';
 import 'calculator_model.dart';
@@ -33,11 +32,7 @@ class _ScientificCalculatorPageState extends State<ScientificCalculatorPage> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _model.setMode(CalculatorMode.scientific);
-      _model.onToggleHistoryPanel = _toggleNarrowHistory;
-    });
+    _model.onToggleHistoryPanel = _toggleNarrowHistory;
   }
 
   @override
@@ -102,7 +97,6 @@ class _ScientificCalculatorPageState extends State<ScientificCalculatorPage> {
         mainContent: Column(
           children: [
             HeaderBar(
-              adaptive: true,
               title: Text(l10n.scientificMode),
               actions: [
                 if (!isDocked)

@@ -3,7 +3,6 @@ import 'package:flutter_layout_grid/flutter_layout_grid.dart';
 import 'package:flutter_it/flutter_it.dart';
 
 import '../../common/view/header_bar.dart';
-import '../../core/services/calculator_service.dart';
 import '../../l10n/l10n.dart';
 import 'calculator_model.dart';
 import 'radix_types.dart';
@@ -30,15 +29,6 @@ class _ProgrammerCalculatorPageState extends State<ProgrammerCalculatorPage> {
 
   KeypadMode _keypadMode = KeypadMode.fullKeypad;
   HistoryMemoryTab? _narrowOverlayTab;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _model.setMode(CalculatorMode.programmer);
-    });
-  }
 
   void _toggleNarrowMemory() {
     setState(() {
@@ -86,7 +76,7 @@ class _ProgrammerCalculatorPageState extends State<ProgrammerCalculatorPage> {
         onDismissOverlay: () => setState(() => _narrowOverlayTab = null),
         mainContent: Column(
           children: [
-            HeaderBar(adaptive: true, title: Text(l10n.programmerMode)),
+            HeaderBar(title: Text(l10n.programmerMode)),
             Expanded(
               child: LayoutGrid(
                 columnSizes: [1.fr],

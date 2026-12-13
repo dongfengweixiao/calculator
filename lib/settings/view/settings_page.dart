@@ -12,7 +12,7 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: HeaderBar(adaptive: true, title: Text(context.l10n.settings)),
+    appBar: HeaderBar(title: Text(context.l10n.settings)),
     body: LayoutBuilder(
       builder: (context, constraints) => ListView(
         padding: getAdaptiveHorizontalPadding(

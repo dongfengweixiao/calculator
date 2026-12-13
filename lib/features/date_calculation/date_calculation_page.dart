@@ -140,7 +140,7 @@ class _DateCalculationPageState extends State<DateCalculationPage> {
     final resultFontSize = isWide ? 22.0 : 18.0;
 
     return Scaffold(
-      appBar: HeaderBar(adaptive: true, title: Text(l10n.dateCalculationMode)),
+      appBar: HeaderBar(title: Text(l10n.dateCalculationMode)),
       body: ListenableBuilder(
         listenable: _model,
         builder: (context, _) => Align(

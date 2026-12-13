@@ -28,7 +28,6 @@ class HeaderBar extends StatelessWidget
     this.titleSpacing = 0,
     this.backgroundColor,
     this.foregroundColor,
-    required this.adaptive,
     this.includeBackButton = true,
     this.includeSidebarButton = true,
     this.compact = false,
@@ -42,7 +41,6 @@ class HeaderBar extends StatelessWidget
   final double? titleSpacing;
   final Color? foregroundColor;
   final Color? backgroundColor;
-  final bool adaptive;
   final bool includeBackButton;
   final bool includeSidebarButton;
   final bool compact;
@@ -51,12 +49,13 @@ class HeaderBar extends StatelessWidget
 
   @override
   Widget build(BuildContext context) {
-    final useSidebarButton = includeSidebarButton;
-    final useBackButton = isMobile ? true : includeBackButton;
+    if (style == HeaderBarStyle.hidden) {
+      return const SizedBox.shrink();
+    }
 
     Widget? leading;
 
-    final canPop = useBackButton
+    final canPop = includeBackButton
         ? watchPropertyValue((RoutingManager m) => m.canPop)
         : false;
 
@@ -67,38 +66,14 @@ class HeaderBar extends StatelessWidget
 
     if (leadingOverride != null) {
       leading = leadingOverride;
-    } else if (useBackButton && canPop) {
+    } else if (includeBackButton && canPop) {
       leading = const NavBackButton();
-    } else if (useSidebarButton && !context.showMasterPanel && !isDrawerOpen) {
+    } else if (includeSidebarButton &&
+        !context.showMasterPanel &&
+        !isDrawerOpen) {
       leading = const SidebarButton();
     } else {
       leading = null;
-    }
-
-    if (isMobile) {
-      return AppBar(
-        backgroundColor: backgroundColor,
-        titleSpacing: titleSpacing,
-        centerTitle: false,
-        leading: leading,
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (title != null) Flexible(child: title!),
-            if (titleTrailing != null) ...[
-              const SizedBox(width: 6),
-              titleTrailing!,
-            ],
-          ],
-        ),
-        actions: actions,
-        foregroundColor: foregroundColor,
-        automaticallyImplyLeading: includeBackButton,
-      );
-    }
-
-    if (style == HeaderBarStyle.hidden) {
-      return const SizedBox.shrink();
     }
 
     final bgColor = backgroundColor ?? context.theme.scaffoldBackgroundColor;
@@ -158,7 +133,7 @@ class HeaderBar extends StatelessWidget
     0,
     style == HeaderBarStyle.hidden
         ? 0
-        : (isMobile ? kToolbarHeight : (compact ? 36.0 : _pageHeaderHeight)),
+        : (compact ? 36.0 : _pageHeaderHeight),
   );
 }
 

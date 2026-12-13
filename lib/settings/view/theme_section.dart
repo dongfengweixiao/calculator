@@ -7,7 +7,6 @@ import '../../common/view/common_widgets.dart';
 import '../../common/view/icons.dart';
 import '../../common/view/ui_constants.dart';
 import '../../extensions/build_context_x.dart';
-import '../../extensions/target_platform_x.dart';
 import '../../extensions/theme_mode_x.dart';
 import '../../l10n/l10n.dart';
 import '../settings_model.dart';
@@ -74,45 +73,43 @@ class ThemeSection extends StatelessWidget with WatchItMixin {
               ),
             ),
           ),
-          if (!isMobile)
-            ListTile(
-              title: Text(l10n.selectIconThemeTitle),
-              subtitle: Text(l10n.selectIconThemeDescription),
-              trailing: PopupMenuButton<int>(
-                initialValue: iconSetIndex,
-                onSelected: (int value) {
-                  di<SettingsModel>().setIconSetIndex(value);
-                  di<SettingsModel>().scrollIndex = 0;
-                  appRestartNotifier.value = UniqueKey();
-                },
-                itemBuilder: (_) => IconSet.values
-                    .map(
-                      (IconSet iconSet) => PopupMenuItem<int>(
-                        value: iconSet.index,
-                        child: Text(iconSet.name),
-                      ),
-                    )
-                    .toList(),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(kButtonRadius),
-                    border: Border.all(color: context.colorScheme.outline),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(IconSet.values[iconSetIndex].name),
-                      const SizedBox(width: 6),
-                      Icon(Iconz.dropdown, size: 18),
-                    ],
-                  ),
+          ListTile(
+            title: Text(l10n.selectIconThemeTitle),
+            subtitle: Text(l10n.selectIconThemeDescription),
+            trailing: PopupMenuButton<int>(
+              initialValue: iconSetIndex,
+              onSelected: (int value) {
+                di<SettingsModel>().setIconSetIndex(value);
+                appRestartNotifier.value = UniqueKey();
+              },
+              itemBuilder: (_) => IconSet.values
+                  .map(
+                    (IconSet iconSet) => PopupMenuItem<int>(
+                      value: iconSet.index,
+                      child: Text(iconSet.name),
+                    ),
+                  )
+                  .toList(),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(kButtonRadius),
+                  border: Border.all(color: context.colorScheme.outline),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(IconSet.values[iconSetIndex].name),
+                    const SizedBox(width: 6),
+                    Icon(Iconz.dropdown, size: 18),
+                  ],
                 ),
               ),
             ),
+          ),
           ListTile(
             title: Text(l10n.useCustomThemeColorTitle),
             subtitle: Text(l10n.useCustomThemeColorDescription),
@@ -126,57 +123,66 @@ class ThemeSection extends StatelessWidget with WatchItMixin {
               trailing: ElevatedButton.icon(
                 icon: Icon(Iconz.color),
                 label: Text(l10n.selectColor),
-                onPressed: () =>
-                    ColorPicker(
-                      color: color,
-                      onColorChanged: (Color color) => di<SettingsModel>()
-                          .setCustomThemeColor(color.toARGB32()),
-                      width: 40,
-                      height: 40,
-                      borderRadius: 4,
-                      spacing: 5,
-                      runSpacing: 5,
-                      wheelDiameter: 155,
-                      heading: Text(
-                        l10n.selectColor,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      subheading: Text(
-                        l10n.selectColorShade,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      wheelSubheading: Text(
-                        l10n.selectColorAndItsShades,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      showMaterialName: true,
-                      showColorName: true,
-                      showColorCode: true,
-                      copyPasteBehavior: const ColorPickerCopyPasteBehavior(
-                        longPressMenu: true,
-                      ),
-                      materialNameTextStyle: theme.textTheme.bodySmall,
-                      colorNameTextStyle: theme.textTheme.bodySmall,
-                      colorCodeTextStyle: theme.textTheme.bodyMedium,
-                      colorCodePrefixStyle: theme.textTheme.bodySmall,
-                      selectedPickerTypeColor: theme.colorScheme.primary,
-                      pickersEnabled: const <ColorPickerType, bool>{
-                        ColorPickerType.both: false,
-                        ColorPickerType.primary: true,
-                        ColorPickerType.accent: true,
-                        ColorPickerType.bw: false,
-                        ColorPickerType.custom: true,
-                        ColorPickerType.wheel: true,
-                      },
-                    ).showPickerDialog(
-                      context,
-                      actionsPadding: const EdgeInsets.all(16),
-                      constraints: const BoxConstraints(
-                        minHeight: 480,
-                        minWidth: 300,
-                        maxWidth: 320,
-                      ),
-                    ),
+                onPressed: () async {
+                  // 仅在弹窗确认后持久化并刷新主题，避免拖拽色轮时每帧刷盘重建整棵 MaterialApp
+                  var draftColor = color;
+                  final confirmed =
+                      await ColorPicker(
+                        color: draftColor,
+                        onColorChanged: (Color newColor) =>
+                            draftColor = newColor,
+                        width: 40,
+                        height: 40,
+                        borderRadius: 4,
+                        spacing: 5,
+                        runSpacing: 5,
+                        wheelDiameter: 155,
+                        heading: Text(
+                          l10n.selectColor,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        subheading: Text(
+                          l10n.selectColorShade,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        wheelSubheading: Text(
+                          l10n.selectColorAndItsShades,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        showMaterialName: true,
+                        showColorName: true,
+                        showColorCode: true,
+                        copyPasteBehavior: const ColorPickerCopyPasteBehavior(
+                          longPressMenu: true,
+                        ),
+                        materialNameTextStyle: theme.textTheme.bodySmall,
+                        colorNameTextStyle: theme.textTheme.bodySmall,
+                        colorCodeTextStyle: theme.textTheme.bodyMedium,
+                        colorCodePrefixStyle: theme.textTheme.bodySmall,
+                        selectedPickerTypeColor: theme.colorScheme.primary,
+                        pickersEnabled: const <ColorPickerType, bool>{
+                          ColorPickerType.both: false,
+                          ColorPickerType.primary: true,
+                          ColorPickerType.accent: true,
+                          ColorPickerType.bw: false,
+                          ColorPickerType.custom: true,
+                          ColorPickerType.wheel: true,
+                        },
+                      ).showPickerDialog(
+                        context,
+                        actionsPadding: const EdgeInsets.all(16),
+                        constraints: const BoxConstraints(
+                          minHeight: 480,
+                          minWidth: 300,
+                          maxWidth: 320,
+                        ),
+                      );
+                  if (confirmed) {
+                    di<SettingsModel>().setCustomThemeColor(
+                      draftColor.toARGB32(),
+                    );
+                  }
+                },
               ),
             ),
         ],

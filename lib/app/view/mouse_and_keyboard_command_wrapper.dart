@@ -5,7 +5,6 @@ import 'package:flutter_it/flutter_it.dart';
 
 import '../../common/page_ids.dart';
 import '../../core/services/input/keyboard_handler.dart';
-import '../app_model.dart';
 import 'routing_manager.dart';
 
 class MouseAndKeyboardCommandWrapper extends StatefulWidget {
@@ -49,18 +48,12 @@ class _MouseAndKeyboardCommandWrapperState
       actions: <Type, Action<Intent>>{
         _SettingsIntent: CallbackAction<_SettingsIntent>(
           onInvoke: (intent) {
-            if (di<AppModel>().fullWindowMode ?? false) {
-              di<AppModel>().setFullWindowMode(false);
-            }
             di<RoutingManager>().push(pageId: PageIDs.settings);
             return null;
           },
         ),
         _BackIntent: CallbackAction<_BackIntent>(
           onInvoke: (intent) {
-            if (di<AppModel>().fullWindowMode ?? false) {
-              di<AppModel>().setFullWindowMode(false);
-            }
             di<RoutingManager>().pop();
             return null;
           },

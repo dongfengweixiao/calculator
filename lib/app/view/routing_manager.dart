@@ -3,14 +3,13 @@ import 'package:safe_change_notifier/safe_change_notifier.dart';
 
 import '../../common/logging.dart';
 import '../../common/page_ids.dart';
-import '../../extensions/target_platform_x.dart';
-import 'mobile_page.dart';
 
 class RoutingManager extends SafeChangeNotifier implements NavigatorObserver {
   RoutingManager({
     String? initialPageId,
     void Function(String pageId)? onPageChanged,
   }) : _selectedPageId = _validateInitialPage(initialPageId),
+       _lastNotifiedPageId = _validateInitialPage(initialPageId),
        _onPageChanged = onPageChanged;
 
   static String _validateInitialPage(String? candidate) {
@@ -23,12 +22,19 @@ class RoutingManager extends SafeChangeNotifier implements NavigatorObserver {
   final void Function(String pageId)? _onPageChanged;
 
   String? _selectedPageId;
+  String? _lastNotifiedPageId;
   String? get selectedPageId => _selectedPageId;
+
+  void _notifyPageChanged(String pageId) {
+    if (_lastNotifiedPageId == pageId) return;
+    _lastNotifiedPageId = pageId;
+    _onPageChanged?.call(pageId);
+  }
 
   void _setSelectedPageId(String pageId) {
     if (_selectedPageId == pageId) return;
     _selectedPageId = pageId;
-    _onPageChanged?.call(pageId);
+    _notifyPageChanged(pageId);
     notifyListeners();
   }
 
@@ -47,9 +53,9 @@ class RoutingManager extends SafeChangeNotifier implements NavigatorObserver {
     }
 
     // 切换页面前预先通知外部（如同步 CalculatorModel 模式、离开标准模式时退出置顶），
-    // 消除页面构建首帧闪烁上一个模式的状态
+    // 消除页面构建首帧闪烁上一个模式的状态；_notifyPageChanged 去重避免 didPush 二次触发
     if (inLibrary) {
-      _onPageChanged?.call(pageId);
+      _notifyPageChanged(pageId);
     }
 
     if (inLibrary) {
@@ -68,8 +74,7 @@ class RoutingManager extends SafeChangeNotifier implements NavigatorObserver {
       final materialPageRoute = PageRouteBuilder(
         maintainState: maintainState,
         settings: RouteSettings(name: pageId),
-        pageBuilder: (context, _, _) =>
-            isMobile ? MobilePage(page: builder(context)) : builder(context),
+        pageBuilder: (context, _, _) => builder(context),
       );
 
       if (replace) {

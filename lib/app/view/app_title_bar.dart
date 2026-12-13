@@ -2,7 +2,6 @@ import 'package:flutter_it/flutter_it.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
 
-import '../../common/view/ui_constants.dart';
 import '../../core/theme/app_icons.dart';
 import '../../extensions/build_context_x.dart';
 import '../../extensions/target_platform_x.dart';
@@ -24,8 +23,6 @@ class AppTitleBar extends StatelessWidget with WatchItMixin {
 
   @override
   Widget build(BuildContext context) {
-    if (isMobile) return const SizedBox.shrink();
-
     final showControls =
         watchPropertyValue((AppModel m) => m.showWindowControls) &&
         (isWindows || isLinux);
@@ -236,6 +233,7 @@ class _TitleBarControlButton extends StatefulWidget {
 }
 
 class _TitleBarControlButtonState extends State<_TitleBarControlButton> {
+  static const double _controlWidth = 46.0;
   bool _hovered = false;
 
   @override
@@ -253,7 +251,7 @@ class _TitleBarControlButtonState extends State<_TitleBarControlButton> {
       child: GestureDetector(
         onTap: widget.onPressed,
         child: Container(
-          width: kTitleBarHeight,
+          width: _controlWidth,
           height: widget.height,
           color: _hovered ? hoverBg : Colors.transparent,
           alignment: Alignment.center,

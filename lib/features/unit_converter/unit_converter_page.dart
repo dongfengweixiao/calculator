@@ -138,7 +138,6 @@ class _UnitConverterPageState extends State<UnitConverterPage>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: HeaderBar(
-        adaptive: true,
         title: Text(localizedConverterTitle(context, widget.type)),
       ),
       body: ListenableBuilder(

@@ -16,18 +16,6 @@ class CommonSwitch extends StatelessWidget {
   }
 }
 
-class CommonCheckBox extends StatelessWidget {
-  const CommonCheckBox({super.key, required this.value, this.onChanged});
-
-  final bool value;
-  final void Function(bool?)? onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Checkbox(value: value, onChanged: onChanged);
-  }
-}
-
 class DialogTitleBar extends StatelessWidget implements PreferredSizeWidget {
   const DialogTitleBar({
     super.key,
