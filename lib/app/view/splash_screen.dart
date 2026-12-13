@@ -9,6 +9,7 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/l10n.dart';
 import '../native_window_helper.dart';
 import 'app_title_bar.dart';
+import 'linux_rounded_window_frame.dart';
 
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key, this.body});
@@ -27,6 +28,8 @@ class SplashScreen extends StatelessWidget {
         ...GlobalMaterialLocalizations.delegates,
       ],
       supportedLocales: supportedLocales,
+      builder: (context, child) =>
+          LinuxRoundedWindowFrame(child: child ?? const SizedBox.shrink()),
       home: Scaffold(
         body: Column(
           children: [
@@ -69,8 +72,8 @@ class _SplashTitleBar extends StatelessWidget {
       height: AppTitleBar.height,
       child: Row(
         children: [
-          const Expanded(
-            child: DragToMoveArea(child: SizedBox.expand()),
+          Expanded(
+            child: DragToMoveArea(child: const SizedBox.expand()),
           ),
           IconButton(
             onPressed: () {

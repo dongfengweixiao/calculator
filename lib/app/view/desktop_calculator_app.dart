@@ -11,6 +11,7 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/l10n.dart';
 import '../../settings/settings_model.dart';
 import 'desktop_home_page.dart';
+import 'linux_rounded_window_frame.dart';
 import 'mouse_and_keyboard_command_wrapper.dart';
 
 class DesktopCalculatorApp extends StatelessWidget with WatchItMixin {
@@ -36,6 +37,8 @@ class DesktopCalculatorApp extends StatelessWidget with WatchItMixin {
       ],
       supportedLocales: supportedLocales,
       onGenerateTitle: (context) => context.l10n.appTitle,
+      builder: (context, child) =>
+          LinuxRoundedWindowFrame(child: child ?? const SizedBox.shrink()),
       home: const MouseAndKeyboardCommandWrapper(child: DesktopHomePage()),
       scrollBehavior: const MaterialScrollBehavior().copyWith(
         dragDevices: {

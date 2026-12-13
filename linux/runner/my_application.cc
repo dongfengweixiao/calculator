@@ -25,6 +25,62 @@ static void my_application_activate(GApplication* application) {
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
 
+  // Enable RGBA visual on X11 so GTK3 CSD shadow areas render transparently.
+  GdkScreen* screen = gtk_widget_get_screen(GTK_WIDGET(window));
+  GdkVisual* visual = gdk_screen_get_rgba_visual(screen);
+  if (visual != nullptr && gdk_screen_is_composited(screen)) {
+    gtk_widget_set_visual(GTK_WIDGET(window), visual);
+  }
+
+  // Round all 4 corners of the CSD window/decoration (matching Flutter's 12px
+  // ClipRRect) and make the GTK window background transparent so square GTK
+  // pixels do not bleed behind Flutter's rounded corners.
+  g_autoptr(GtkCssProvider) css_provider = gtk_css_provider_new();
+  gtk_css_provider_load_from_data(
+      css_provider,
+      "window.background.csd {\n"
+      "  background-color: transparent;\n"
+      "  background-image: none;\n"
+      "  border-radius: 12px;\n"
+      "}\n"
+      "window.background.csd decoration,\n"
+      "window.background.csd decoration-overlay {\n"
+      "  border-radius: 12px;\n"
+      "}\n"
+      "window.background.csd.maximized,\n"
+      "window.background.csd.maximized decoration,\n"
+      "window.background.csd.maximized decoration-overlay,\n"
+      "window.background.csd.fullscreen,\n"
+      "window.background.csd.fullscreen decoration,\n"
+      "window.background.csd.fullscreen decoration-overlay,\n"
+      "window.background.csd.tiled,\n"
+      "window.background.csd.tiled decoration,\n"
+      "window.background.csd.tiled decoration-overlay,\n"
+      "window.background.csd.tiled-top,\n"
+      "window.background.csd.tiled-top decoration,\n"
+      "window.background.csd.tiled-top decoration-overlay,\n"
+      "window.background.csd.tiled-right,\n"
+      "window.background.csd.tiled-right decoration,\n"
+      "window.background.csd.tiled-right decoration-overlay,\n"
+      "window.background.csd.tiled-bottom,\n"
+      "window.background.csd.tiled-bottom decoration,\n"
+      "window.background.csd.tiled-bottom decoration-overlay,\n"
+      "window.background.csd.tiled-left,\n"
+      "window.background.csd.tiled-left decoration,\n"
+      "window.background.csd.tiled-left decoration-overlay {\n"
+      "  border-radius: 0;\n"
+      "}\n",
+      -1, nullptr);
+  gtk_style_context_add_provider_for_screen(
+      screen, GTK_STYLE_PROVIDER(css_provider),
+      GTK_STYLE_PROVIDER_PRIORITY_USER);
+
+  // Attach an empty hidden widget as the CSD titlebar before realization so
+  // GTK suppresses the system title bar while preserving CSD shadows/borders.
+  GtkWidget* empty_titlebar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+  gtk_widget_set_no_show_all(empty_titlebar, TRUE);
+  gtk_window_set_titlebar(window, empty_titlebar);
+
   gtk_window_set_title(window, "Calculator");
   gtk_window_set_default_size(window, 340, 540);
 

@@ -9,6 +9,7 @@ import 'app/window_size_to_settings_listener.dart';
 import 'app_config.dart';
 import 'common/page_ids.dart';
 import 'core/services/calculator_service.dart';
+import 'extensions/target_platform_x.dart';
 import 'features/calculators/calculator_model.dart';
 import 'settings/app_preferences.dart';
 import 'settings/settings_model.dart';
@@ -42,7 +43,10 @@ void _syncCalculatorForPage(
 }
 
 void _configureMainWindow(Window window, AppPreferences prefs) {
-  window.titleBarStyle = TitleBarStyle.hidden;
+  // Linux 已在原生 GTK 窗口 realize 前通过空隐藏 CSD titlebar 隐藏系统标题栏
+  if (!isLinux) {
+    window.titleBarStyle = TitleBarStyle.hidden;
+  }
   window.isVisibleInTaskbar = true;
   window.minimumSize = AlwaysOnTopController.minNormalSize.toNative();
   // 在窗口首次展示前恢复上次保存的尺寸/最大化/全屏状态，消除启动尺寸闪烁
