@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/services/input/keyboard_handler.dart';
+import '../../../core/services/input/paste_parser.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../l10n/l10n.dart';
 import '../calculator_model.dart';
@@ -275,7 +276,9 @@ class _HistoryItemTileState extends State<_HistoryItemTile> {
       ],
     );
     if (choice == 'copy') {
-      await Clipboard.setData(ClipboardData(text: widget.entry.result));
+      await Clipboard.setData(
+        ClipboardData(text: PasteParser.cleanForCopy(widget.entry.result)),
+      );
     } else if (choice == 'delete') {
       widget.onDelete();
     }
@@ -454,7 +457,14 @@ class _MemoryItemTileState extends State<_MemoryItemTile> {
     );
     switch (choice) {
       case 'copy':
-        await Clipboard.setData(ClipboardData(text: widget.value));
+        await Clipboard.setData(
+          ClipboardData(
+            text: PasteParser.cleanForCopy(
+              widget.value,
+              isProgrammer: !widget.allowMemoryMath,
+            ),
+          ),
+        );
       case 'mc':
         widget.onClear();
       case 'm+':

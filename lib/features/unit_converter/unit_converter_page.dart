@@ -8,6 +8,7 @@ import '../../app/view/create_master_items.dart';
 import '../../common/view/header_bar.dart';
 import '../../core/config/converter_configs.dart';
 import '../../core/services/input/keyboard_handler.dart';
+import '../../core/services/input/paste_parser.dart';
 import '../calculators/widgets/calculator_converter_operators.dart';
 import 'unit_converter_model.dart';
 import 'widgets/converter_display.dart';
@@ -95,7 +96,9 @@ class _UnitConverterPageState extends State<UnitConverterPage>
   }
 
   Future<void> _copyValue(String val) async {
-    await Clipboard.setData(ClipboardData(text: val));
+    await Clipboard.setData(
+      ClipboardData(text: PasteParser.cleanForCopy(val)),
+    );
   }
 
   Future<void> _pasteIntoActive() async {

@@ -740,7 +740,10 @@ class CalculatorModel extends SafeChangeNotifier {
 
   // 剪贴板复制/粘贴
   Future<void> copyToClipboard([String? overrideValue]) async {
-    final text = overrideValue ?? _display;
+    final text = PasteParser.cleanForCopy(
+      overrideValue ?? _display,
+      isProgrammer: _currentMode == CalculatorMode.programmer,
+    );
     await Clipboard.setData(ClipboardData(text: text));
   }
 
@@ -751,19 +754,30 @@ class CalculatorModel extends SafeChangeNotifier {
     pasteText(raw);
   }
 
-  /// 将文本内容按微软计算器逻辑校验并输入引擎（先清除当前输入，支持科学计数法与进制前缀）
+  /// 将文本内容按微软计算器逻辑校验并输入引擎（支持表达式、科学计数法、进制前缀/后缀与字长校验）
+  ///
+  /// 非法粘贴会调用引擎 [CalculatorService.displayPasteError] 显示“无效输入”错误态。
   bool pasteText(String text) {
     final commands = PasteParser.parseCalculatorText(
       text,
       mode: _currentMode,
       radix: _selectedRadix,
+      wordSize: _wordSize,
+      decimalSeparator: _service.getDecimalSeparator(),
     );
-    if (commands == null || commands.isEmpty) return false;
+    if (commands == null || commands.isEmpty) {
+      _service.displayPasteError();
+      _refresh();
+      return false;
+    }
 
+    if (_hasError) {
+      _service.sendCommand(CMD_CLEAR);
+    }
     for (final cmd in commands) {
       _service.sendCommand(cmd);
     }
-    _refresh();
+    _refresh(refreshHistory: commands.contains(CMD_EQUALS));
     return true;
   }
 

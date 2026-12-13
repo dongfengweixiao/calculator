@@ -1,149 +1,138 @@
 import 'package:wincalc_engine/wincalc_engine.dart';
 
 import '../../../features/calculators/radix_types.dart';
+import '../../../features/calculators/word_size_types.dart';
 import '../calculator_service.dart';
 
-/// 剪贴板粘贴文本解析器（对标微软计算器 CopyPasteManager）
+/// 剪贴板复制/粘贴解析工具（基于 `wincalc_engine` [PasteValidator]，对标微软计算器 CopyPasteManager）
 ///
-/// 负责在将剪贴板内容输入计算引擎之前进行严格格式校验并转换为命令序列：
-/// - 粘贴前自动前置 [CMD_CENTR] 清除当前输入，避免与旧数字拼接
-/// - 完整支持科学计数法（如 `-1.5e-3`、`2.4E+10`）
-/// - 程序员模式支持进制前缀（`0x`/`0b`/`0o`/`0n`）与数字分隔符（`_`/`'`）
-/// - 遇到非法文本返回 `null`，不破坏当前计算器显示
+/// 负责：
+/// - 复制时剥离分组分隔符（千分位逗号、进制分组空格与 BiDi 不可见字符）
+/// - 粘贴前通过 `wincalc_engine 0.1.0` 的 [PasteValidator] 执行严格格式/字长校验并转换为命令序列
+/// - 兼容标准模式小规模科学计数法（如 `1.5e-3` 展开为 `0.0015`，避免标准模式忽略 `CMD_EXP`）
+/// - 支持标准/科学模式表达式粘贴（如 `(2+3)*4`、`12+30=`）及程序员模式前缀/后缀与字长溢出校验
 class PasteParser {
   PasteParser._();
 
-  static const int maxPasteLength = 512;
+  static const int maxPasteLength = PasteValidator.maxPasteableLength;
+
+  static final RegExp _bidiAndCurrencyRe = RegExp(
+    r'[\u200E\u200F\u202A-\u202E$€£¥]',
+  );
+
+  static final RegExp _formattedNumberRe = RegExp(
+    r'^[+-]?(?:\d[\d,\s\u00A0\u202F]*\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$',
+  );
+
+  static final RegExp _formattedProgrammerRe = RegExp(
+    r'^[+-]?[0-9A-Fa-f,\s\u00A0\u202F]+$',
+  );
 
   static final RegExp _decimalOrSciRegex = RegExp(
     r'^([+-])?(\d+(?:\.\d*)?|\.\d+)(?:[eE]([+-])?(\d{1,4}))?$',
   );
 
-  static const _hexCommands = {
-    'A': CMD_A,
-    'B': CMD_B,
-    'C': CMD_C,
-    'D': CMD_D,
-    'E': CMD_E,
-    'F': CMD_F,
-  };
+  static final RegExp _binaryOperatorRe = RegExp(r'[+\-*/^%]');
+
+  /// 清理待复制的显示文本：剥离千分位逗号、进制分组空格与 BiDi 控制符，保留错误提示等非数值原文。
+  static String cleanForCopy(String raw, {bool isProgrammer = false}) {
+    final withoutBidi = raw
+        .replaceAll(RegExp(r'[\u200E\u200F\u202A-\u202E]'), '')
+        .trim();
+    if (withoutBidi.isEmpty) return withoutBidi;
+
+    final matchesNumeric = isProgrammer
+        ? _formattedProgrammerRe.hasMatch(withoutBidi)
+        : _formattedNumberRe.hasMatch(withoutBidi);
+    if (!matchesNumeric) return withoutBidi;
+
+    return withoutBidi.replaceAll(RegExp(r'[,\s\u00A0\u202F]'), '');
+  }
 
   /// 解析计算器粘贴文本为引擎命令序列；若文本不合法则返回 `null`。
   static List<int>? parseCalculatorText(
     String raw, {
     required CalculatorMode mode,
     RadixType radix = RadixType.dec,
+    WordSize wordSize = WordSize.qword,
+    String decimalSeparator = '.',
+    String thousandSeparator = ',',
   }) {
     final trimmed = raw.trim();
     if (trimmed.isEmpty || trimmed.length > maxPasteLength) return null;
 
-    if (mode == CalculatorMode.programmer) {
-      return _parseProgrammer(trimmed, radix);
-    }
-    return _parseStandardOrScientific(trimmed, mode);
-  }
+    // 剥离不可见 BiDi 字符与常见货币符号，再交给 wincalc_engine PasteValidator 校验
+    final preprocessed = trimmed
+        .replaceAll(_bidiAndCurrencyRe, '')
+        .replaceAll('\u00A0', ' ')
+        .replaceAll('\u202F', ' ')
+        .trim();
+    if (preprocessed.isEmpty) return null;
 
-  static List<int>? _parseProgrammer(String raw, RadixType radix) {
-    // 去除空格、逗号、下划线、单引号与末尾等号
-    var cleaned = raw
-        .replaceAll(RegExp(r"[\s,_'`]"), '')
-        .replaceFirst(RegExp(r'=$'), '');
-    if (cleaned.isEmpty) return null;
+    final calcMode = switch (mode) {
+      CalculatorMode.standard => CalcMode.CALC_MODE_STANDARD,
+      CalculatorMode.scientific => CalcMode.CALC_MODE_SCIENTIFIC,
+      CalculatorMode.programmer => CalcMode.CALC_MODE_PROGRAMMER,
+    };
+    final calcRadix = switch (radix) {
+      RadixType.hex => CalcRadixType.CALC_RADIX_HEX,
+      RadixType.dec => CalcRadixType.CALC_RADIX_DECIMAL,
+      RadixType.oct => CalcRadixType.CALC_RADIX_OCTAL,
+      RadixType.bin => CalcRadixType.CALC_RADIX_BINARY,
+    };
+    final calcWordWidth = switch (wordSize) {
+      WordSize.qword => CalcWordType.CALC_WORD_QWORD,
+      WordSize.dword => CalcWordType.CALC_WORD_DWORD,
+      WordSize.word => CalcWordType.CALC_WORD_WORD,
+      WordSize.byte => CalcWordType.CALC_WORD_BYTE,
+    };
 
-    var isNegative = false;
-    if (cleaned.startsWith('-')) {
-      isNegative = true;
-      cleaned = cleaned.substring(1);
-    } else if (cleaned.startsWith('+')) {
-      cleaned = cleaned.substring(1);
-    }
-    if (cleaned.isEmpty) return null;
-
-    // 校验并剥离可选进制前缀
-    final lower = cleaned.toLowerCase();
-    if (lower.startsWith('0x')) {
-      if (radix != RadixType.hex) return null;
-      cleaned = cleaned.substring(2);
-    } else if (lower.startsWith('0b')) {
-      if (radix != RadixType.bin) return null;
-      cleaned = cleaned.substring(2);
-    } else if (lower.startsWith('0o') || lower.startsWith('0t')) {
-      if (radix != RadixType.oct) return null;
-      cleaned = cleaned.substring(2);
-    } else if (lower.startsWith('0n')) {
-      if (radix != RadixType.dec) return null;
-      cleaned = cleaned.substring(2);
+    // 程序员 HEX 模式下显式拒绝二进制字面量前缀（如 0b1010），避免被误判为十六进制 0B1010
+    if (mode == CalculatorMode.programmer &&
+        radix == RadixType.hex &&
+        RegExp(r"^[+-]?0[bB][01_\s,'`]+$").hasMatch(preprocessed)) {
+      return null;
     }
 
-    if (cleaned.isEmpty) return null;
+    final validated = PasteValidator.validate(
+      preprocessed,
+      mode: calcMode,
+      radix: calcRadix,
+      wordWidth: calcWordWidth,
+      decimalSeparator: decimalSeparator,
+      thousandSeparator: thousandSeparator,
+    );
+    if (validated == null) return null;
 
-    final commands = <int>[CMD_CENTR];
-    for (int i = 0; i < cleaned.length; i++) {
-      final ch = cleaned[i].toUpperCase();
-      final code = ch.codeUnitAt(0);
-      if (code >= 48 && code <= 57) {
-        final d = code - 48;
-        if (radix == RadixType.bin && d > 1) return null;
-        if (radix == RadixType.oct && d > 7) return null;
-        commands.add(CMD_0 + d);
-      } else if (radix == RadixType.hex && _hexCommands.containsKey(ch)) {
-        commands.add(_hexCommands[ch]!);
-      } else {
-        return null;
-      }
-    }
-
-    if (isNegative) {
-      commands.add(CMD_NEGATE);
-    }
-    return commands;
-  }
-
-  static List<int>? _parseStandardOrScientific(
-    String raw,
-    CalculatorMode mode,
-  ) {
-    // 去除空白、千分位逗号、正负号统一（Unicode 负号 U+2212 -> '-'）与末尾等号
-    final normalized = raw
-        .replaceAll('\u2212', '-')
-        .replaceAll(RegExp(r'[\s,]'), '')
-        .replaceFirst(RegExp(r'=$'), '');
-    if (normalized.isEmpty) return null;
-
-    final match = _decimalOrSciRegex.firstMatch(normalized);
-    if (match == null) return null;
-
-    final mantissaSign = match.group(1);
-    final mantissa = match.group(2)!;
-    final expSign = match.group(3);
-    final expDigits = match.group(4);
-
-    // 标准模式引擎在部分实现下不直接接受 CMD_EXP，这里统一校验并转换
-    if (expDigits != null && mode == CalculatorMode.standard) {
-      final expanded = _tryExpandScientificToPlainDecimal(
-        mantissa: mantissa,
-        mantissaNeg: mantissaSign == '-',
-        expValue: (expSign == '-' ? -1 : 1) * int.parse(expDigits),
-      );
-      if (expanded != null) {
+    // 标准模式 CEngine 会忽略 CMD_EXP：若为单个科学计数法数值则展开为普通小数，超范围则拒绝
+    if (mode == CalculatorMode.standard) {
+      final sciMatch = _decimalOrSciRegex.firstMatch(validated);
+      if (sciMatch != null && sciMatch.group(4) != null) {
+        final mantissaSign = sciMatch.group(1);
+        final mantissa = sciMatch.group(2)!;
+        final expSign = sciMatch.group(3);
+        final expDigits = sciMatch.group(4)!;
+        final expanded = _tryExpandScientificToPlainDecimal(
+          mantissa: mantissa,
+          mantissaNeg: mantissaSign == '-',
+          expValue: (expSign == '-' ? -1 : 1) * int.parse(expDigits),
+        );
+        if (expanded == null) return null;
         return _commandsForPlainDecimal(expanded);
       }
     }
 
-    final commands = <int>[CMD_CENTR];
-    _appendDecimalCommands(commands, mantissa);
-    if (mantissaSign == '-') {
-      commands.add(CMD_NEGATE);
-    }
+    final translated = PasteValidator.toCommands(validated, mode: calcMode);
+    if (translated.isEmpty) return null;
 
-    if (expDigits != null) {
-      commands.add(CMD_EXP);
-      if (expSign == '-') {
-        commands.add(CMD_NEGATE);
-      }
-      for (int i = 0; i < expDigits.length; i++) {
-        commands.add(CMD_0 + (expDigits.codeUnitAt(i) - 48));
-      }
+    final commands = <int>[CMD_CENTR, ...translated];
+
+    // 粘贴带末尾 '=' 的表达式（如 "12+30="）时自动求值
+    if (mode != CalculatorMode.programmer &&
+        preprocessed.endsWith('=') &&
+        validated.length > 1 &&
+        _binaryOperatorRe.hasMatch(validated.substring(1))) {
+      commands.add(CMD_EQUALS);
     }
 
     return commands;
@@ -153,20 +142,16 @@ class PasteParser {
     final isNeg = plain.startsWith('-');
     final body = isNeg ? plain.substring(1) : plain;
     final commands = <int>[CMD_CENTR];
-    _appendDecimalCommands(commands, body);
-    if (isNeg) commands.add(CMD_NEGATE);
-    return commands;
-  }
-
-  static void _appendDecimalCommands(List<int> commands, String unsigned) {
-    for (int i = 0; i < unsigned.length; i++) {
-      final ch = unsigned[i];
+    for (int i = 0; i < body.length; i++) {
+      final ch = body[i];
       if (ch == '.') {
         commands.add(CMD_DECIMAL);
       } else {
         commands.add(CMD_0 + (ch.codeUnitAt(0) - 48));
       }
     }
+    if (isNeg) commands.add(CMD_NEGATE);
+    return commands;
   }
 
   /// 将标准模式精度范围内的小规模科学计数法展开为普通小数（如 1.5e-3 -> 0.0015）
@@ -195,7 +180,9 @@ class PasteParser {
 
     // 去除多余尾随 0
     if (result.contains('.')) {
-      result = result.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+      result = result
+          .replaceFirst(RegExp(r'0+$'), '')
+          .replaceFirst(RegExp(r'\.$'), '');
     }
     // 去除多余前导 0
     result = result.replaceFirst(RegExp(r'^0+(?=\d)'), '');

@@ -506,9 +506,11 @@ void main() {
       expect(model.pasteText('1.5e-3'), isTrue);
       expect(model.display, '0.0015');
 
-      // Invalid clipboard text does not mutate display
+      // Invalid clipboard text triggers engine paste error state (matching Windows Calculator)
       expect(model.pasteText('abc123'), isFalse);
-      expect(model.display, '0.0015');
+      expect(model.hasError, isTrue);
+      model.clear();
+      expect(model.hasError, isFalse);
 
       // Programmer mode radix prefix & separator support
       model.setMode(CalculatorMode.programmer);
@@ -516,6 +518,7 @@ void main() {
       expect(model.pasteText('0xFF_00'), isTrue);
       expect(model.hexValue.replaceAll(' ', ''), 'FF00');
       expect(model.pasteText('0b1010'), isFalse); // mismatched prefix in HEX
+      expect(model.hasError, isTrue);
     });
   });
 

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/services/input/paste_parser.dart';
 import '../../../l10n/l10n.dart';
 import '../radix_types.dart';
 import 'shared_buttons.dart';
@@ -40,7 +41,9 @@ class RadixButton extends StatelessWidget {
       items: [PopupMenuItem(value: 'copy', child: Text(context.l10n.copy))],
     );
     if (choice == 'copy') {
-      await Clipboard.setData(ClipboardData(text: value));
+      await Clipboard.setData(
+        ClipboardData(text: PasteParser.cleanForCopy(value, isProgrammer: true)),
+      );
     }
   }
 
