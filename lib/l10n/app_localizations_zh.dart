@@ -36,12 +36,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cancel => '取消';
 
   @override
-  String get selectIconThemeTitle => '选择图标主题';
-
-  @override
-  String get selectIconThemeDescription => '为应用程序选择一个图标主题。';
-
-  @override
   String get useCustomThemeColorTitle => '使用自定义强调色';
 
   @override

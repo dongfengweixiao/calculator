@@ -36,13 +36,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cancel => 'Cancel';
 
   @override
-  String get selectIconThemeTitle => 'Select icon theme';
-
-  @override
-  String get selectIconThemeDescription =>
-      'Choose an icon theme for the application.';
-
-  @override
   String get useCustomThemeColorTitle => 'Use custom accent color';
 
   @override

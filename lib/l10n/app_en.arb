@@ -9,8 +9,6 @@
     "system": "System",
     "ok": "OK",
     "cancel": "Cancel",
-    "selectIconThemeTitle": "Select icon theme",
-    "selectIconThemeDescription": "Choose an icon theme for the application.",
     "useCustomThemeColorTitle": "Use custom accent color",
     "useCustomThemeColorDescription": "Use a custom accent color for the current theme.",
     "selectColor": "Select color",

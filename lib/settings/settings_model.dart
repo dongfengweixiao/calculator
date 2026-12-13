@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:safe_change_notifier/safe_change_notifier.dart';
 
-import '../common/view/icons.dart';
 import 'settings_service.dart';
 import 'shared_preferences_keys.dart';
 
@@ -27,17 +26,6 @@ class SettingsModel extends SafeChangeNotifier {
       _service.getBool(SPKeys.useCustomThemeColor) ?? false;
   void setUseCustomThemeColor(bool value) =>
       _service.setValue(SPKeys.useCustomThemeColor, value);
-
-  int get iconSetIndex {
-    final stored = _service.getInt(SPKeys.iconSetIndex);
-    if (stored != null && stored >= 0 && stored < IconSet.values.length) {
-      return stored;
-    }
-    return IconSet.platformDefaultIndex;
-  }
-
-  void setIconSetIndex(int value) =>
-      _service.setValue(SPKeys.iconSetIndex, value);
 
   bool get saveWindowSize => _service.getBool(SPKeys.saveWindowSize) ?? false;
   void setSaveWindowSize(bool value) =>

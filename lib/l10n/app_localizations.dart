@@ -149,18 +149,6 @@ abstract class AppLocalizations {
   /// **'Cancel'**
   String get cancel;
 
-  /// No description provided for @selectIconThemeTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Select icon theme'**
-  String get selectIconThemeTitle;
-
-  /// No description provided for @selectIconThemeDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose an icon theme for the application.'**
-  String get selectIconThemeDescription;
-
   /// No description provided for @useCustomThemeColorTitle.
   ///
   /// In en, this message translates to:

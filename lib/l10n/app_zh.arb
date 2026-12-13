@@ -9,8 +9,6 @@
     "system": "跟随系统",
     "ok": "确定",
     "cancel": "取消",
-    "selectIconThemeTitle": "选择图标主题",
-    "selectIconThemeDescription": "为应用程序选择一个图标主题。",
     "useCustomThemeColorTitle": "使用自定义强调色",
     "useCustomThemeColorDescription": "为当前主题使用自定义强调色。",
     "selectColor": "选择颜色",

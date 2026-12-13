@@ -4,8 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'app.dart';
 import 'splash_screen.dart';
 
-final ValueNotifier<UniqueKey> appRestartNotifier = ValueNotifier(UniqueKey());
-
 class CalculatorApp extends StatefulWidget {
   const CalculatorApp({super.key});
 
@@ -23,17 +21,12 @@ class _CalculatorAppState extends State<CalculatorApp> {
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: appRestartNotifier,
-    builder: (context, value, child) {
-      return FutureBuilder<void>(
-        future: _allReady,
-        builder: (context, snapshot) => snapshot.hasError
-            ? SplashScreen(body: Center(child: Text(snapshot.error.toString())))
-            : snapshot.connectionState == ConnectionState.done
-            ? MaterialCalculatorApp(key: value)
-            : const SplashScreen(),
-      );
-    },
+  Widget build(BuildContext context) => FutureBuilder<void>(
+    future: _allReady,
+    builder: (context, snapshot) => snapshot.hasError
+        ? SplashScreen(body: Center(child: Text(snapshot.error.toString())))
+        : snapshot.connectionState == ConnectionState.done
+        ? const MaterialCalculatorApp()
+        : const SplashScreen(),
   );
 }

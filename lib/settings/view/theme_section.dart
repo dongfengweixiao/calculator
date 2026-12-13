@@ -2,7 +2,6 @@ import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:flutter_it/flutter_it.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/view/calculator_app.dart';
 import '../../common/view/common_widgets.dart';
 import '../../common/view/icons.dart';
 import '../../common/view/ui_constants.dart';
@@ -31,9 +30,6 @@ class ThemeSection extends StatelessWidget with WatchItMixin {
     final color = customThemeColor == null
         ? kCalculatorAppDefaultColor
         : Color(customThemeColor);
-    final iconSetIndex = watchPropertyValue(
-      (SettingsModel m) => m.iconSetIndex,
-    );
 
     return SettingsSection(
       margin: const EdgeInsets.only(
@@ -70,43 +66,6 @@ class ThemeSection extends StatelessWidget with WatchItMixin {
                       ],
                     ),
                 ],
-              ),
-            ),
-          ),
-          ListTile(
-            title: Text(l10n.selectIconThemeTitle),
-            subtitle: Text(l10n.selectIconThemeDescription),
-            trailing: PopupMenuButton<int>(
-              initialValue: iconSetIndex,
-              onSelected: (int value) {
-                di<SettingsModel>().setIconSetIndex(value);
-                appRestartNotifier.value = UniqueKey();
-              },
-              itemBuilder: (_) => IconSet.values
-                  .map(
-                    (IconSet iconSet) => PopupMenuItem<int>(
-                      value: iconSet.index,
-                      child: Text(iconSet.name),
-                    ),
-                  )
-                  .toList(),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(kButtonRadius),
-                  border: Border.all(color: context.colorScheme.outline),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(IconSet.values[iconSetIndex].name),
-                    const SizedBox(width: 6),
-                    Icon(Iconz.dropdown, size: 18),
-                  ],
-                ),
               ),
             ),
           ),
