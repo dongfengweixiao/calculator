@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/animation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../app_config.dart';
+import '../settings/app_preferences.dart';
 import '../settings/shared_preferences_keys.dart';
 import 'window_size_to_settings_listener.dart';
 
@@ -15,10 +15,10 @@ import 'window_size_to_settings_listener.dart';
 class AlwaysOnTopController {
   AlwaysOnTopController({
     required WindowManager windowManager,
-    required SharedPreferences sharedPreferences,
+    required AppPreferences preferences,
     required WindowSizeToSettingsListener sizeListener,
   }) : _wm = windowManager,
-       _sp = sharedPreferences,
+       _prefs = preferences,
        _sizeListener = sizeListener;
 
   static const Size defaultAotSize = Size(320, 394);
@@ -28,7 +28,7 @@ class AlwaysOnTopController {
   static const Duration _frameStep = Duration(milliseconds: 14);
 
   final WindowManager _wm;
-  final SharedPreferences _sp;
+  final AppPreferences _prefs;
   final WindowSizeToSettingsListener _sizeListener;
 
   Size? _savedNormalSize;
@@ -66,10 +66,10 @@ class AlwaysOnTopController {
         _sizeListener.isAlwaysOnTop = true;
 
         final aotW =
-            _sp.getInt(SPKeys.aotWindowWidth)?.toDouble() ??
+            _prefs.getInt(SPKeys.aotWindowWidth)?.toDouble() ??
             defaultAotSize.width;
         final aotH =
-            _sp.getInt(SPKeys.aotWindowHeight)?.toDouble() ??
+            _prefs.getInt(SPKeys.aotWindowHeight)?.toDouble() ??
             defaultAotSize.height;
         final targetSize = Size(
           aotW.clamp(minAotSize.width, 800.0),

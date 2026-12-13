@@ -1,16 +1,16 @@
 import 'dart:async';
 
-import 'package:shared_preferences/shared_preferences.dart';
-
 import '../common/logging.dart';
+import 'app_preferences.dart';
 
 class SettingsService {
-  SettingsService({required SharedPreferences sharedPreferences})
-    : _sharedPreferences = sharedPreferences;
+  SettingsService({required AppPreferences preferences})
+    : _preferences = preferences;
 
-  final SharedPreferences _sharedPreferences;
+  final AppPreferences _preferences;
   final _propertiesChangedController = StreamController<bool>.broadcast();
   Stream<bool> get propertiesChanged => _propertiesChangedController.stream;
+
   bool notify(bool saved) {
     if (saved) _propertiesChangedController.add(true);
     return saved;
@@ -18,7 +18,7 @@ class SettingsService {
 
   String? getString(String key) {
     try {
-      return _sharedPreferences.getString(key);
+      return _preferences.getString(key);
     } on Exception catch (e, s) {
       printMessageInDebugMode(e, trace: s);
       return null;
@@ -27,7 +27,7 @@ class SettingsService {
 
   bool? getBool(String key) {
     try {
-      return _sharedPreferences.getBool(key);
+      return _preferences.getBool(key);
     } on Exception catch (e, s) {
       printMessageInDebugMode(e, trace: s);
       return null;
@@ -36,7 +36,7 @@ class SettingsService {
 
   double? getDouble(String key) {
     try {
-      return _sharedPreferences.getDouble(key);
+      return _preferences.getDouble(key);
     } on Exception catch (e, s) {
       printMessageInDebugMode(e, trace: s);
       return null;
@@ -45,16 +45,7 @@ class SettingsService {
 
   int? getInt(String key) {
     try {
-      return _sharedPreferences.getInt(key);
-    } on Exception catch (e, s) {
-      printMessageInDebugMode(e, trace: s);
-      return null;
-    }
-  }
-
-  List<String>? getStringList(String key) {
-    try {
-      return _sharedPreferences.getStringList(key);
+      return _preferences.getInt(key);
     } on Exception catch (e, s) {
       printMessageInDebugMode(e, trace: s);
       return null;
@@ -64,14 +55,13 @@ class SettingsService {
   Future<bool> setValue(String key, dynamic value) async {
     try {
       if (value == null) {
-        return notify(await _sharedPreferences.remove(key));
+        return notify(await _preferences.remove(key));
       }
       return notify(await switch (value) {
-        (bool _) => _sharedPreferences.setBool(key, value),
-        (String _) => _sharedPreferences.setString(key, value),
-        (int _) => _sharedPreferences.setInt(key, value),
-        (double _) => _sharedPreferences.setDouble(key, value),
-        (List<String> _) => _sharedPreferences.setStringList(key, value),
+        (bool _) => _preferences.setBool(key, value),
+        (String _) => _preferences.setString(key, value),
+        (int _) => _preferences.setInt(key, value),
+        (double _) => _preferences.setDouble(key, value),
         _ => Future.error('Unsupported value type: ${value.runtimeType}'),
       });
     } on Exception catch (e, s) {

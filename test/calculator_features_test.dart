@@ -25,6 +25,7 @@ import 'package:calculator/features/date_calculation/date_calculation_page.dart'
 import 'package:calculator/features/unit_converter/unit_converter_model.dart';
 import 'package:calculator/features/unit_converter/widgets/suggested_units.dart';
 import 'package:calculator/l10n/app_localizations.dart';
+import 'package:calculator/settings/app_preferences.dart';
 import 'package:calculator/settings/settings_model.dart';
 import 'package:calculator/settings/settings_service.dart';
 import 'package:calculator/settings/view/theme_section.dart';
@@ -33,7 +34,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_it/flutter_it.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _wrapWithApp(Widget child, {Locale locale = const Locale('en')}) {
   return MaterialApp(
@@ -1088,9 +1088,8 @@ void main() {
     testWidgets('ThemeSection switches to dropdown on compact screens and tiles on wide screens', (
       tester,
     ) async {
-      SharedPreferences.setMockInitialValues({});
-      final sp = await SharedPreferences.getInstance();
-      final settingsService = SettingsService(sharedPreferences: sp);
+      final prefs = InMemoryAppPreferences();
+      final settingsService = SettingsService(preferences: prefs);
       final settingsModel = SettingsModel(service: settingsService);
 
       if (di.isRegistered<SettingsModel>()) {

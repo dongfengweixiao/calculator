@@ -2,13 +2,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_it/flutter_it.dart';
 import 'package:flutter_layout_grid/flutter_layout_grid.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app/view/create_master_items.dart';
 import '../../common/view/header_bar.dart';
 import '../../core/config/converter_configs.dart';
 import '../../core/services/input/keyboard_handler.dart';
 import '../../core/services/input/paste_parser.dart';
+import '../../settings/app_preferences.dart';
 import '../calculators/widgets/calculator_converter_operators.dart';
 import 'unit_converter_model.dart';
 import 'widgets/converter_display.dart';
@@ -43,10 +43,10 @@ class _UnitConverterPageState extends State<UnitConverterPage>
   UnitConverterModel _createModel() {
     int? savedUnit1;
     int? savedUnit2;
-    if (di.isRegistered<SharedPreferences>()) {
-      final sp = di<SharedPreferences>();
-      savedUnit1 = sp.getInt(_prefsFromKey);
-      savedUnit2 = sp.getInt(_prefsToKey);
+    if (di.isRegistered<AppPreferences>()) {
+      final prefs = di<AppPreferences>();
+      savedUnit1 = prefs.getInt(_prefsFromKey);
+      savedUnit2 = prefs.getInt(_prefsToKey);
     }
 
     return UnitConverterModel(
@@ -55,10 +55,10 @@ class _UnitConverterPageState extends State<UnitConverterPage>
       initialFromUnitId: savedUnit1,
       initialToUnitId: savedUnit2,
       onUnitsPersisted: (u1, u2) {
-        if (di.isRegistered<SharedPreferences>()) {
-          final sp = di<SharedPreferences>();
-          sp.setInt(_prefsFromKey, u1);
-          sp.setInt(_prefsToKey, u2);
+        if (di.isRegistered<AppPreferences>()) {
+          final prefs = di<AppPreferences>();
+          prefs.setInt(_prefsFromKey, u1);
+          prefs.setInt(_prefsToKey, u2);
         }
       },
     );

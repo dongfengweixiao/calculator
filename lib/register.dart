@@ -2,7 +2,6 @@ import 'package:flutter_it/flutter_it.dart';
 import 'package:github/github.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'app/always_on_top_controller.dart';
@@ -13,6 +12,7 @@ import 'app_config.dart';
 import 'common/page_ids.dart';
 import 'core/services/calculator_service.dart';
 import 'features/calculators/calculator_model.dart';
+import 'settings/app_preferences.dart';
 import 'settings/settings_model.dart';
 import 'settings/settings_service.dart';
 import 'settings/shared_preferences_keys.dart';
@@ -21,11 +21,11 @@ import 'settings/view/licenses_dialog.dart';
 void _syncCalculatorForPage(
   String pageId,
   CalculatorModel calcModel,
-  SharedPreferences sp,
+  AppPreferences prefs,
 ) {
   // 持久化最近使用的主页面（排除设置页）
   if (PageIDs.replacers.contains(pageId)) {
-    sp.setString(SPKeys.selectedPage, pageId);
+    prefs.setString(SPKeys.selectedPage, pageId);
   }
 
   // 离开标准计算器时自动退出置顶紧凑模式
@@ -46,13 +46,13 @@ void _syncCalculatorForPage(
 /// Registers all Services, ViewModels and external dependencies
 void registerDependencies() {
   di
-    ..registerSingletonAsync<SharedPreferences>(SharedPreferences.getInstance)
+    ..registerSingleton<AppPreferences>(
+      NativeAppPreferences(),
+      dispose: (p) => p.dispose(),
+    )
     ..registerSingletonAsync<PackageInfo>(PackageInfo.fromPlatform)
-    ..registerSingletonAsync<SettingsService>(
-      () async {
-        return SettingsService(sharedPreferences: di<SharedPreferences>());
-      },
-      dependsOn: [SharedPreferences],
+    ..registerSingleton<SettingsService>(
+      SettingsService(preferences: di<AppPreferences>()),
       dispose: (s) async => s.dispose(),
     );
 
@@ -71,7 +71,7 @@ void registerDependencies() {
           () async {
             // 在窗口展示前先恢复上次保存的尺寸/最大化/全屏状态，消除启动尺寸闪烁
             await WindowSizeToSettingsListener.restoreSavedGeometry(
-              sharedPreferences: di<SharedPreferences>(),
+              preferences: di<AppPreferences>(),
               windowManager: wm,
             );
             await wm.show();
@@ -80,33 +80,28 @@ void registerDependencies() {
         );
 
         return wm;
-      }, dependsOn: [SharedPreferences])
+      })
       ..registerSingletonAsync<WindowSizeToSettingsListener>(
         () async => WindowSizeToSettingsListener.register(
-          sharedPreferences: di<SharedPreferences>(),
+          preferences: di<AppPreferences>(),
           windowManager: di<WindowManager>(),
         ),
         dispose: (s) => s.dispose(),
-        dependsOn: [SharedPreferences, WindowManager],
+        dependsOn: [WindowManager],
       )
       ..registerSingletonWithDependencies<AlwaysOnTopController>(
         () => AlwaysOnTopController(
           windowManager: di<WindowManager>(),
-          sharedPreferences: di<SharedPreferences>(),
+          preferences: di<AppPreferences>(),
           sizeListener: di<WindowSizeToSettingsListener>(),
         ),
-        dependsOn: [
-          WindowManager,
-          SharedPreferences,
-          WindowSizeToSettingsListener,
-        ],
+        dependsOn: [WindowManager, WindowSizeToSettingsListener],
       );
   }
 
   di
-    ..registerSingletonWithDependencies<SettingsModel>(
-      () => SettingsModel(service: di<SettingsService>()),
-      dependsOn: [SettingsService],
+    ..registerSingleton<SettingsModel>(
+      SettingsModel(service: di<SettingsService>()),
       dispose: (s) => s.dispose(),
     )
     ..registerSingletonAsync<AppModel>(
@@ -140,22 +135,22 @@ void registerDependencies() {
     )
     ..registerSingletonWithDependencies<RoutingManager>(
       () {
-        final sp = di<SharedPreferences>();
+        final prefs = di<AppPreferences>();
         final calcModel = di<CalculatorModel>();
-        final initialPage = sp.getString(SPKeys.selectedPage);
+        final initialPage = prefs.getString(SPKeys.selectedPage);
         final manager = RoutingManager(
           initialPageId: initialPage,
           onPageChanged: (pageId) =>
-              _syncCalculatorForPage(pageId, calcModel, sp),
+              _syncCalculatorForPage(pageId, calcModel, prefs),
         );
         // 初始化时将引擎模式对齐至恢复的页面
         final resolvedPage = manager.selectedPageId;
         if (resolvedPage != null) {
-          _syncCalculatorForPage(resolvedPage, calcModel, sp);
+          _syncCalculatorForPage(resolvedPage, calcModel, prefs);
         }
         return manager;
       },
-      dependsOn: [SharedPreferences, CalculatorModel],
+      dependsOn: const [CalculatorModel],
       dispose: (s) => s.dispose(),
     );
 }
