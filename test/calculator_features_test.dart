@@ -6,18 +6,24 @@ import 'package:calculator/core/services/unit_converter_service.dart';
 import 'package:calculator/features/calculators/calculator_model.dart';
 import 'package:calculator/features/calculators/radix_types.dart';
 import 'package:calculator/features/calculators/shift_types.dart';
+import 'package:calculator/features/calculators/standard_calculator_page.dart';
 import 'package:calculator/features/calculators/widgets/calculation_result.dart';
 import 'package:calculator/features/calculators/widgets/calculator_programmer_bit_flip_panel.dart';
 import 'package:calculator/features/calculators/widgets/history_memory_panel.dart';
 import 'package:calculator/features/calculators/widgets/memory_controls.dart';
 import 'package:calculator/features/calculators/widgets/operator_panel_row.dart';
+import 'package:calculator/features/calculators/widgets/radix_button.dart';
+import 'package:calculator/features/calculators/widgets/shared_buttons.dart';
 import 'package:calculator/features/calculators/widgets/trig_flyout.dart';
 import 'package:calculator/features/calculators/word_size_types.dart';
 import 'package:calculator/features/date_calculation/date_calculation_engine.dart';
+import 'package:calculator/features/date_calculation/date_calculation_model.dart';
+import 'package:calculator/features/date_calculation/date_calculation_page.dart';
 import 'package:calculator/features/unit_converter/unit_converter_model.dart';
 import 'package:calculator/features/unit_converter/widgets/suggested_units.dart';
 import 'package:calculator/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_it/flutter_it.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -110,6 +116,41 @@ void main() {
         days: 1,
       );
       expect(result, DateTime(2024, 2, 29));
+    });
+
+    test('leap-year add and difference match Windows Calculator DateCalculator', () {
+      // 2024-02-29 + 1 year = 2025-02-28; + 1 month = 2025-03-28
+      final added = DateCalculationEngine.addOrSubtract(
+        from: DateTime(2024, 2, 29),
+        isAdd: true,
+        years: 1,
+        months: 1,
+      );
+      expect(added, DateTime(2025, 3, 28));
+
+      // 2024-02-29 -> 2025-03-29: 1 year, 1 month, 1 day
+      final diff = DateCalculationEngine.calculateDifference(
+        DateTime(2024, 2, 29),
+        DateTime(2025, 3, 29),
+      );
+      expect(diff.years, 1);
+      expect(diff.months, 1);
+      expect(diff.weeks, 0);
+      expect(diff.days, 1);
+      expect(diff.totalDays, 394);
+    });
+
+    test('DateCalculationModel syncs start date across sub-modes', () {
+      final dateModel = DateCalculationModel(
+        initialDate: DateTime(2025, 6, 15),
+      );
+      dateModel.setDiffFrom(DateTime(2024, 2, 29));
+      dateModel.setMode(DateCalcMode.addSubtract);
+      expect(dateModel.offsetFrom, DateTime(2024, 2, 29));
+
+      dateModel.setOffsetFrom(DateTime(2026, 1, 10));
+      dateModel.setMode(DateCalcMode.difference);
+      expect(dateModel.diffFrom, DateTime(2026, 1, 10));
     });
   });
 
@@ -481,20 +522,74 @@ void main() {
       expect(model.decValue, '-128');
     });
 
-    test('scientific F-E resets on clear and mode switch', () {
+    test('scientific F-E resets on clear and mode switch and disables on history load', () {
       model.setMode(CalculatorMode.scientific);
       expect(model.isFtoEActive, isFalse);
 
+      // Toggle F-E on with a value, then clear: engine m_nFE must also reset
+      model.inputDigit(1);
+      model.inputDigit(2);
       model.ftoE();
       expect(model.isFtoEActive, isTrue);
+      expect(model.display.toLowerCase(), contains('e'));
 
       model.clear();
       expect(model.isFtoEActive, isFalse);
+
+      // Re-entering 12 must NOT still be formatted in scientific notation
+      model.inputDigit(1);
+      model.inputDigit(2);
+      expect(model.display, '12');
+
+      // History load disables F-E until next input
+      model.add();
+      model.inputDigit(3);
+      model.equals();
+      expect(model.historyItems, isNotEmpty);
+      model.loadHistoryAt(model.historyItems.first.engineIndex);
+      expect(model.isFtoEEnabled, isFalse);
+      model.inputDigit(5);
+      expect(model.isFtoEEnabled, isTrue);
 
       model.ftoE();
       expect(model.isFtoEActive, isTrue);
       model.setMode(CalculatorMode.standard);
       expect(model.isFtoEActive, isFalse);
+    });
+
+    test('programmer setRadix recovers from divide-by-zero error state', () {
+      model.setMode(CalculatorMode.programmer);
+      model.setRadix(RadixType.dec);
+      model.inputDigit(1);
+      model.divide();
+      model.inputDigit(0);
+      model.equals();
+      expect(model.hasError, isTrue);
+
+      model.setRadix(RadixType.hex);
+      expect(model.hasError, isFalse);
+      expect(model.selectedRadix, RadixType.hex);
+    });
+
+    test('pasteText supports expressions, programmer suffixes, and word-width checks', () {
+      // Standard expression with trailing '='
+      expect(model.pasteText('12+30='), isTrue);
+      expect(model.display, '42');
+
+      // Scientific parenthesized expression
+      model.setMode(CalculatorMode.scientific);
+      expect(model.pasteText('(2+3)*4='), isTrue);
+      expect(model.display, '20');
+
+      // Programmer suffix & word-width overflow check
+      model.setMode(CalculatorMode.programmer);
+      model.setWordSize(WordSize.byte);
+      model.setRadix(RadixType.hex);
+      expect(model.pasteText('0xFFu'), isTrue);
+      expect(model.hexValue.replaceAll(' ', ''), 'FF');
+      // 0x1FF overflows 8-bit BYTE -> rejected with error state
+      expect(model.pasteText('0x1FF'), isFalse);
+      expect(model.hasError, isTrue);
     });
 
     test('pasteText clears existing input, parses scientific & rejects junk', () {
@@ -541,12 +636,82 @@ void main() {
       );
     });
 
+    test('PasteParser.cleanForCopy strips group separators and keeps errors', () {
+      expect(PasteParser.cleanForCopy('1,234,567.89'), '1234567.89');
+      expect(
+        PasteParser.cleanForCopy('FF 00', isProgrammer: true),
+        'FF00',
+      );
+      expect(
+        PasteParser.cleanForCopy('1111 0000', isProgrammer: true),
+        '11110000',
+      );
+      expect(
+        PasteParser.cleanForCopy('Cannot divide by zero'),
+        'Cannot divide by zero',
+      );
+    });
+
     test('UnitConverterService parses comma-formatted suggested values >= 1,000', () {
       expect(UnitConverterService.parseSuggestedValue('1,234.5'), 1234.5);
       expect(UnitConverterService.parseSuggestedValue('0'), 0.0);
       expect(UnitConverterService.sanitizePasteText('abc'), isNull);
       expect(UnitConverterService.sanitizePasteText('-12.5', allowNegative: false), isNull);
       expect(UnitConverterService.sanitizePasteText('-12.5', allowNegative: true), '-12.5');
+      // Unicode minus U+2212 and 15-digit limit
+      expect(
+        UnitConverterService.sanitizePasteText('\u221242.5', allowNegative: true),
+        '-42.5',
+      );
+      expect(UnitConverterService.sanitizePasteText('1' * 16), isNull);
+    });
+
+    test('UnitConverterModel preserves input when changing toUnit and caches in session', () {
+      // Category 1 = Length
+      final converter = UnitConverterModel(
+        categoryId: 1,
+        allowNegative: false,
+      );
+      addTearDown(converter.dispose);
+
+      converter.inputDigit(1);
+      converter.inputDigit(2);
+      expect(converter.value1, '12');
+
+      // Changing target unit (unit2 while row1 active) must NOT wipe next digit
+      final altUnit = converter.units.firstWhere(
+        (u) => u.id != converter.unit1?.id && u.id != converter.unit2?.id,
+      );
+      converter.setUnit2(altUnit);
+      converter.inputDigit(3);
+      expect(converter.value1, '123');
+
+      // Whimsical suggestions capped at max 1
+      final whimsicalCount = converter.suggestions
+          .where((s) => s['isWhimsical'] == true)
+          .length;
+      expect(whimsicalCount, lessThanOrEqualTo(1));
+
+      // Session cache retains values & selection across page switches
+      UnitConverterSessionStore.clear();
+      addTearDown(UnitConverterSessionStore.clear);
+      final cachedA = UnitConverterSessionStore.obtain(
+        key: 'length_test',
+        create: () => UnitConverterModel(categoryId: 1, allowNegative: false),
+      );
+      cachedA.inputDigit(7);
+      cachedA.selectRow(row1: false);
+      final savedRow1 = cachedA.value1;
+      final savedRow2 = cachedA.value2;
+      final cachedB = UnitConverterSessionStore.obtain(
+        key: 'length_test',
+        create: () => UnitConverterModel(categoryId: 1, allowNegative: false),
+      );
+      expect(identical(cachedA, cachedB), isTrue);
+      expect(cachedB.isRow1Selected, isFalse);
+      expect(cachedB.value1, savedRow1);
+      expect(cachedB.value2, savedRow2);
+      expect(cachedB.value1, isNot('0'));
     });
 
     test('UnitConverterModel keeps valid state on bad paste and supports row swap', () {
@@ -658,6 +823,112 @@ void main() {
         isFalse,
       );
       expect(model.hasMemory, isFalse);
+
+      // Alt+2 and Ctrl+E mode switches are blocked while Always on Top
+      var navigated = false;
+      final navHandler = KeyboardHandler(
+        modelProvider: () => model,
+        pageIdProvider: () => PageIDs.standard,
+        navigateTo: (_) => navigated = true,
+        isPopupOpenProvider: () => false,
+        isDrawerOpenProvider: () => false,
+        isEditableFocusedProvider: () => false,
+        overlayDismissProvider: () => null,
+        useMetaModifier: false,
+      );
+      expect(
+        navHandler.handleKeyEvent(
+          keyDown(LogicalKeyboardKey.digit2),
+          altPressed: true,
+        ),
+        isFalse,
+      );
+      expect(
+        navHandler.handleKeyEvent(
+          keyDown(LogicalKeyboardKey.keyE),
+          controlPressed: true,
+        ),
+        isFalse,
+      );
+      expect(navigated, isFalse);
+    });
+
+    test('overlay guard blocks calculator keys and dismisses on Escape', () {
+      model.inputDigit(9);
+      var dismissed = false;
+      final handler = KeyboardHandler(
+        modelProvider: () => model,
+        pageIdProvider: () => PageIDs.standard,
+        navigateTo: (_) {},
+        isPopupOpenProvider: () => false,
+        isDrawerOpenProvider: () => false,
+        isEditableFocusedProvider: () => false,
+        overlayDismissProvider: () => dismissed ? null : () => dismissed = true,
+        useMetaModifier: false,
+      );
+
+      // Digit key is swallowed while overlay is open
+      expect(
+        handler.handleKeyEvent(keyDown(LogicalKeyboardKey.digit5, character: '5')),
+        isTrue,
+      );
+      expect(model.display, '9');
+
+      // Escape dismisses overlay without clearing calculator
+      expect(handler.handleKeyEvent(keyDown(LogicalKeyboardKey.escape)), isTrue);
+      expect(dismissed, isTrue);
+      expect(model.display, '9');
+    });
+
+    test('supports DateCalc Ctrl+C and Scientific U/I/J/X shortcuts', () {
+      var dateCopied = false;
+      DateCalculationPage.activeCopyCallback = () => dateCopied = true;
+      addTearDown(() => DateCalculationPage.activeCopyCallback = null);
+
+      final dateHandler = KeyboardHandler(
+        modelProvider: () => model,
+        pageIdProvider: () => PageIDs.dateCalculation,
+        navigateTo: (_) {},
+        isPopupOpenProvider: () => false,
+        isDrawerOpenProvider: () => false,
+        isEditableFocusedProvider: () => false,
+        overlayDismissProvider: () => null,
+        useMetaModifier: false,
+      );
+      expect(
+        dateHandler.handleKeyEvent(
+          keyDown(LogicalKeyboardKey.keyC),
+          controlPressed: true,
+        ),
+        isTrue,
+      );
+      expect(dateCopied, isTrue);
+
+      // Scientific sec (U) on 0 degrees == 1, and X triggers exp
+      model.setMode(CalculatorMode.scientific);
+      final sciHandler = KeyboardHandler(
+        modelProvider: () => model,
+        pageIdProvider: () => PageIDs.scientific,
+        navigateTo: (_) {},
+        isPopupOpenProvider: () => false,
+        isDrawerOpenProvider: () => false,
+        isEditableFocusedProvider: () => false,
+        overlayDismissProvider: () => null,
+        useMetaModifier: false,
+      );
+      expect(
+        sciHandler.handleKeyEvent(keyDown(LogicalKeyboardKey.keyU, character: 'u')),
+        isTrue,
+      );
+      expect(model.display, '1');
+
+      model.clear();
+      model.inputDigit(2);
+      expect(
+        sciHandler.handleKeyEvent(keyDown(LogicalKeyboardKey.keyX, character: 'x')),
+        isTrue,
+      );
+      expect(model.display, contains('e+'));
     });
   });
 
@@ -705,6 +976,87 @@ void main() {
       final buttons = tester.widgetList<TextButton>(find.byType(TextButton));
       expect(buttons.every((b) => b.onPressed == null), isTrue);
       expect(toggled, isFalse);
+    });
+
+    testWidgets('RadixButton BIN wraps 64-bit value without ellipsis', (
+      tester,
+    ) async {
+      final bin64 = List.filled(16, '1111').join(' ');
+      await tester.pumpWidget(
+        _wrapWithApp(
+          SizedBox(
+            width: 280,
+            child: RadixButton(
+              radix: RadixType.bin,
+              isSelected: true,
+              value: bin64,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final textWidget = tester.widget<Text>(find.text(bin64));
+      expect(textWidget.maxLines, isNull);
+      expect(textWidget.overflow, TextOverflow.visible);
+    });
+
+    testWidgets('StandardCalculatorPage AoT keeps functions at 394px and hides below 394px', (
+      tester,
+    ) async {
+      final calcService = CalculatorService();
+      final calcModel = CalculatorModel(service: calcService);
+      await calcModel.setAlwaysOnTop(true);
+
+      if (di.isRegistered<CalculatorModel>()) {
+        await di.unregister<CalculatorModel>();
+      }
+      di.registerSingleton<CalculatorModel>(calcModel);
+      addTearDown(() async {
+        if (di.isRegistered<CalculatorModel>()) {
+          await di.unregister<CalculatorModel>();
+        }
+        await calcModel.dispose();
+      });
+
+      // At 320x394 (Windows Calculator default AoT height): standard functions stay visible
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(320, 394);
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(_wrapWithApp(const StandardCalculatorPage()));
+      await tester.pumpAndSettle();
+      expect(find.byType(InvertButton), findsOneWidget);
+      expect(find.byType(XPower2Button), findsOneWidget);
+      expect(find.byType(SquareRootButton), findsOneWidget);
+
+      // Below 394px (e.g. 320x340): standard functions fold away
+      tester.view.physicalSize = const Size(320, 340);
+      await tester.pumpWidget(_wrapWithApp(const StandardCalculatorPage()));
+      await tester.pumpAndSettle();
+      expect(find.byType(InvertButton), findsNothing);
+      expect(find.byType(XPower2Button), findsNothing);
+      expect(find.byType(SquareRootButton), findsNothing);
+    });
+
+    testWidgets('OpenParenthesisButton inherits disabled foreground color on subscript', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrapWithApp(
+          const SizedBox(
+            width: 80,
+            height: 48,
+            child: OpenParenthesisButton(count: 2, onPressed: null),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final richText = tester.widget<Text>(find.byType(Text).first);
+      final subscriptText = tester.widget<Text>(find.text('2'));
+      expect(richText.textSpan?.style?.color, isNotNull);
+      expect(subscriptText.style?.color, richText.textSpan?.style?.color);
     });
   });
 }
