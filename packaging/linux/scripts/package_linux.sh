@@ -45,7 +45,7 @@ TAR_STAGE="$WORK_DIR/calculator-${VERSION}-linux-${ARCH}"
 mkdir -p "$TAR_STAGE"
 cp -a "$BUNDLE_DIR/." "$TAR_STAGE/"
 cp "$PKG_DIR/${APP_ID}.desktop" "$TAR_STAGE/"
-cp "$REPO_ROOT/assets/logo.png" "$TAR_STAGE/${APP_ID}.png"
+cp "$PKG_DIR/${APP_ID}.png" "$TAR_STAGE/${APP_ID}.png"
 tar -C "$WORK_DIR" -czf "$OUT_DIR/calculator-${VERSION}-linux-${ARCH}.tar.gz" "calculator-${VERSION}-linux-${ARCH}"
 
 echo "==> [2/3] Building AppImage for linux-${ARCH}..."
@@ -71,8 +71,8 @@ chmod +x "$APPDIR/AppRun"
 cp "$PKG_DIR/${APP_ID}.desktop" "$APPDIR/${APP_ID}.desktop"
 cp "$PKG_DIR/${APP_ID}.desktop" "$APPDIR/usr/share/applications/${APP_ID}.desktop"
 cp "$PKG_DIR/${APP_ID}.metainfo.xml" "$APPDIR/usr/share/metainfo/${APP_ID}.metainfo.xml"
-cp "$REPO_ROOT/assets/logo.png" "$APPDIR/${APP_ID}.png"
-cp "$REPO_ROOT/assets/logo.png" "$APPDIR/usr/share/icons/hicolor/512x512/apps/${APP_ID}.png"
+cp "$PKG_DIR/${APP_ID}.png" "$APPDIR/${APP_ID}.png"
+cp "$PKG_DIR/${APP_ID}.png" "$APPDIR/usr/share/icons/hicolor/512x512/apps/${APP_ID}.png"
 cp "$REPO_ROOT/assets/logo.svg" "$APPDIR/usr/share/icons/hicolor/scalable/apps/${APP_ID}.svg"
 ln -sf "${APP_ID}.png" "$APPDIR/.DirIcon"
 
@@ -94,7 +94,7 @@ cp "$PKG_DIR/flatpak/${APP_ID}.yml" "$FLATPAK_STAGE/${APP_ID}.yml"
 cp "$PKG_DIR/${APP_ID}.desktop" "$FLATPAK_STAGE/"
 cp "$PKG_DIR/${APP_ID}.metainfo.xml" "$FLATPAK_STAGE/"
 cp "$REPO_ROOT/assets/logo.svg" "$FLATPAK_STAGE/"
-cp "$REPO_ROOT/assets/logo.png" "$FLATPAK_STAGE/"
+cp "$PKG_DIR/${APP_ID}.png" "$FLATPAK_STAGE/${APP_ID}.png"
 
 flatpak-builder \
   --force-clean \
