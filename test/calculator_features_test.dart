@@ -1,3 +1,4 @@
+import 'package:calculator/app/view/routing_manager.dart';
 import 'package:calculator/common/page_ids.dart';
 import 'package:calculator/common/view/theme.dart';
 import 'package:calculator/common/view/ui_constants.dart';
@@ -1134,6 +1135,133 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ThemeTile), findsNWidgets(3));
       expect(find.byType(DropdownButton<int>), findsNothing);
+    });
+
+    testWidgets('Always-on-Top transition animates smoothly without overflow', (
+      tester,
+    ) async {
+      final calcService = CalculatorService();
+      final calcModel = CalculatorModel(service: calcService);
+      final routingManager = RoutingManager(initialPageId: PageIDs.standard);
+
+      if (di.isRegistered<CalculatorModel>()) {
+        await di.unregister<CalculatorModel>();
+      }
+      if (di.isRegistered<RoutingManager>()) {
+        await di.unregister<RoutingManager>();
+      }
+      di.registerSingleton<CalculatorModel>(calcModel);
+      di.registerSingleton<RoutingManager>(routingManager);
+      addTearDown(() async {
+        if (di.isRegistered<CalculatorModel>()) {
+          await di.unregister<CalculatorModel>();
+        }
+        if (di.isRegistered<RoutingManager>()) {
+          await di.unregister<RoutingManager>();
+        }
+        routingManager.dispose();
+        await calcModel.dispose();
+      });
+
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(340, 540);
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(_wrapWithApp(const StandardCalculatorPage()));
+      await tester.pumpAndSettle();
+      expect(find.byType(MemoryControls), findsOneWidget);
+
+      // Switch to Always-on-Top and step through intermediate frames
+      await calcModel.setAlwaysOnTop(true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+      await tester.pumpAndSettle();
+      expect(find.byType(MemoryControls), findsNothing);
+
+      // Return to full view and step through intermediate frames
+      await calcModel.setAlwaysOnTop(false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(tester.takeException(), isNull);
+      await tester.pumpAndSettle();
+      expect(find.byType(MemoryControls), findsOneWidget);
+
+      // Unmount StandardCalculatorPage before tearDown unregisters CalculatorModel
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('CalculatorBodyWithDock animates bottom overlay open/close and side dock show/hide', (
+      tester,
+    ) async {
+      final calcService = CalculatorService();
+      final calcModel = CalculatorModel(service: calcService);
+      addTearDown(calcModel.dispose);
+
+      var isDocked = false;
+      HistoryMemoryTab? overlayTab;
+      late StateSetter hostSetState;
+
+      await tester.pumpWidget(
+        _wrapWithApp(
+          StatefulBuilder(
+            builder: (context, setState) {
+              hostSetState = setState;
+              return SizedBox(
+                width: 640,
+                height: 520,
+                child: CalculatorBodyWithDock(
+                  mainContent: const ColoredBox(color: Colors.transparent),
+                  model: calcModel,
+                  showHistoryTab: true,
+                  isDocked: isDocked,
+                  narrowOverlayTab: overlayTab,
+                  onDismissOverlay: () => setState(() => overlayTab = null),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(NarrowHistoryMemoryOverlay), findsNothing);
+      expect(find.byType(HistoryMemoryPanel), findsNothing);
+
+      // 1. Open bottom overlay with slide-up animation
+      hostSetState(() => overlayTab = HistoryMemoryTab.history);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(find.byType(NarrowHistoryMemoryOverlay), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpAndSettle();
+
+      // 2. Dismiss bottom overlay: stays mounted during slide-down, unmounts after settle
+      hostSetState(() => overlayTab = null);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(find.byType(NarrowHistoryMemoryOverlay), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpAndSettle();
+      expect(find.byType(NarrowHistoryMemoryOverlay), findsNothing);
+
+      // 3. Widen window -> side dock animates in without intermediate overflow
+      hostSetState(() => isDocked = true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(HistoryMemoryPanel), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpAndSettle();
+
+      // 4. Narrow window -> side dock animates out and unmounts cleanly
+      hostSetState(() => isDocked = false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(find.byType(HistoryMemoryPanel), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpAndSettle();
+      expect(find.byType(HistoryMemoryPanel), findsNothing);
     });
   });
 }

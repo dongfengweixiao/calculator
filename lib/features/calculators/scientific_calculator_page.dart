@@ -99,22 +99,30 @@ class _ScientificCalculatorPageState extends State<ScientificCalculatorPage> {
             HeaderBar(
               title: Text(l10n.scientificMode),
               actions: [
-                if (!isDocked)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: Tooltip(
-                      message: l10n.historyTab,
-                      child: SizedBox(
-                        width: 36,
-                        height: 36,
-                        child: TextButton(
-                          onPressed: _toggleNarrowHistory,
-                          style: CalcButtonStyles.subtle(context),
-                          child: const Icon(CalculatorIcons.history, size: 16),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  child: isDocked
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: Tooltip(
+                            message: l10n.historyTab,
+                            child: SizedBox(
+                              width: 36,
+                              height: 36,
+                              child: TextButton(
+                                onPressed: _toggleNarrowHistory,
+                                style: CalcButtonStyles.subtle(context),
+                                child: const Icon(
+                                  CalculatorIcons.history,
+                                  size: 16,
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  ),
+                ),
               ],
             ),
             Expanded(

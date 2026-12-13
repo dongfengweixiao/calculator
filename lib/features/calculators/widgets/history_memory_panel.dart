@@ -607,7 +607,8 @@ class _ClearAllFooter extends StatelessWidget {
 
 /// 窄屏模式下的历史/记忆底部覆盖层（模仿微软计算器 Flyout）
 ///
-/// 挂载期间自动向 [KeyboardHandler] 注册覆盖层守卫，拦截底层计算器快捷键并支持按 `Esc` 关闭。
+/// 支持从底部滑入/滑出与背景遮罩淡入/淡出动画；
+/// 展开期间自动向 [KeyboardHandler] 注册覆盖层守卫，拦截底层计算器快捷键并支持按 `Esc` 关闭。
 class NarrowHistoryMemoryOverlay extends StatefulWidget {
   const NarrowHistoryMemoryOverlay({
     super.key,
@@ -623,6 +624,8 @@ class NarrowHistoryMemoryOverlay extends StatefulWidget {
     required this.onSubtractMemory,
     required this.onClearMemoryAt,
     required this.onClearAllMemory,
+    required this.animation,
+    this.isActive = true,
     this.hasError = false,
     this.allowMemoryMath = true,
   });
@@ -639,6 +642,8 @@ class NarrowHistoryMemoryOverlay extends StatefulWidget {
   final ValueChanged<int> onSubtractMemory;
   final ValueChanged<int> onClearMemoryAt;
   final VoidCallback onClearAllMemory;
+  final Animation<double> animation;
+  final bool isActive;
   final bool hasError;
   final bool allowMemoryMath;
 
@@ -649,17 +654,38 @@ class NarrowHistoryMemoryOverlay extends StatefulWidget {
 
 class _NarrowHistoryMemoryOverlayState
     extends State<NarrowHistoryMemoryOverlay> {
+  bool _guardAttached = false;
+
   void _handleDismiss() => widget.onDismiss();
+
+  void _syncGuard() {
+    if (widget.isActive && !_guardAttached) {
+      KeyboardHandler.attachOverlayDismiss(_handleDismiss);
+      _guardAttached = true;
+    } else if (!widget.isActive && _guardAttached) {
+      KeyboardHandler.detachOverlayDismiss(_handleDismiss);
+      _guardAttached = false;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    KeyboardHandler.attachOverlayDismiss(_handleDismiss);
+    _syncGuard();
+  }
+
+  @override
+  void didUpdateWidget(covariant NarrowHistoryMemoryOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncGuard();
   }
 
   @override
   void dispose() {
-    KeyboardHandler.detachOverlayDismiss(_handleDismiss);
+    if (_guardAttached) {
+      KeyboardHandler.detachOverlayDismiss(_handleDismiss);
+      _guardAttached = false;
+    }
     super.dispose();
   }
 
@@ -669,66 +695,102 @@ class _NarrowHistoryMemoryOverlayState
     final sheetBg = isDark ? const Color(0xFF2C2C2C) : const Color(0xFFF9F9F9);
     final scrimColor = Colors.black.withValues(alpha: isDark ? 0.42 : 0.30);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final sheetHeight = (constraints.maxHeight * 0.66).clamp(220.0, 520.0);
-        return Stack(
-          children: [
-            Positioned.fill(
-              child: GestureDetector(
-                onTap: widget.onDismiss,
-                child: Container(color: scrimColor),
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: sheetHeight,
-              child: Material(
-                color: sheetBg,
-                elevation: 16,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(8),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: HistoryMemoryPanel(
-                    historyItems: widget.historyItems,
-                    memoryItems: widget.memoryItems,
-                    showHistoryTab: widget.activeTab == HistoryMemoryTab.history,
-                    showTabBar: false,
-                    initialTab: widget.activeTab,
-                    hasError: widget.hasError,
-                    allowMemoryMath: widget.allowMemoryMath,
-                    onSelectHistory: (idx) {
-                      widget.onSelectHistory(idx);
-                      widget.onDismiss();
-                    },
-                    onRemoveHistory: widget.onRemoveHistory,
-                    onClearHistory: widget.onClearHistory,
-                    onRecallMemory: (idx) {
-                      widget.onRecallMemory(idx);
-                      widget.onDismiss();
-                    },
-                    onAddMemory: widget.onAddMemory,
-                    onSubtractMemory: widget.onSubtractMemory,
-                    onClearMemoryAt: widget.onClearMemoryAt,
-                    onClearAllMemory: widget.onClearAllMemory,
+    final scrimOpacity = CurvedAnimation(
+      parent: widget.animation,
+      curve: Curves.easeOut,
+      reverseCurve: Curves.easeIn,
+    );
+    final sheetSlide =
+        Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero).animate(
+          CurvedAnimation(
+            parent: widget.animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          ),
+        );
+    final sheetOpacity = CurvedAnimation(
+      parent: widget.animation,
+      curve: const Interval(0.0, 0.55, curve: Curves.easeOut),
+      reverseCurve: const Interval(0.35, 1.0, curve: Curves.easeIn),
+    );
+
+    return IgnorePointer(
+      ignoring: !widget.isActive,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final sheetHeight = (constraints.maxHeight * 0.66).clamp(
+            220.0,
+            520.0,
+          );
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: FadeTransition(
+                  opacity: scrimOpacity,
+                  child: GestureDetector(
+                    onTap: widget.onDismiss,
+                    child: Container(color: scrimColor),
                   ),
                 ),
               ),
-            ),
-          ],
-        );
-      },
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: sheetHeight,
+                child: SlideTransition(
+                  position: sheetSlide,
+                  child: FadeTransition(
+                    opacity: sheetOpacity,
+                    child: Material(
+                      color: sheetBg,
+                      elevation: 16,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(8),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: HistoryMemoryPanel(
+                          historyItems: widget.historyItems,
+                          memoryItems: widget.memoryItems,
+                          showHistoryTab:
+                              widget.activeTab == HistoryMemoryTab.history,
+                          showTabBar: false,
+                          initialTab: widget.activeTab,
+                          hasError: widget.hasError,
+                          allowMemoryMath: widget.allowMemoryMath,
+                          onSelectHistory: (idx) {
+                            widget.onSelectHistory(idx);
+                            widget.onDismiss();
+                          },
+                          onRemoveHistory: widget.onRemoveHistory,
+                          onClearHistory: widget.onClearHistory,
+                          onRecallMemory: (idx) {
+                            widget.onRecallMemory(idx);
+                            widget.onDismiss();
+                          },
+                          onAddMemory: widget.onAddMemory,
+                          onSubtractMemory: widget.onSubtractMemory,
+                          onClearMemoryAt: widget.onClearMemoryAt,
+                          onClearAllMemory: widget.onClearAllMemory,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
 
-/// 计算器主布局包装器：宽屏右侧停靠 History/Memory 面板，窄屏支持底部弹层
-class CalculatorBodyWithDock extends StatelessWidget {
+/// 计算器主布局包装器：宽屏右侧停靠 History/Memory 面板（带滑入/滑出动画），
+/// 窄屏支持底部弹层（带弹出/收起动画）
+class CalculatorBodyWithDock extends StatefulWidget {
   const CalculatorBodyWithDock({
     super.key,
     required this.mainContent,
@@ -751,6 +813,90 @@ class CalculatorBodyWithDock extends StatelessWidget {
   final VoidCallback? onDismissOverlay;
 
   @override
+  State<CalculatorBodyWithDock> createState() => _CalculatorBodyWithDockState();
+}
+
+class _CalculatorBodyWithDockState extends State<CalculatorBodyWithDock>
+    with TickerProviderStateMixin {
+  late final AnimationController _dockController;
+  late final CurvedAnimation _dockAnimation;
+
+  late final AnimationController _overlayController;
+  HistoryMemoryTab? _renderedOverlayTab;
+
+  bool get _shouldShowOverlay =>
+      !widget.isDocked &&
+      widget.narrowOverlayTab != null &&
+      widget.onDismissOverlay != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _dockController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 240),
+      reverseDuration: const Duration(milliseconds: 200),
+      value: widget.isDocked ? 1.0 : 0.0,
+    );
+    _dockAnimation = CurvedAnimation(
+      parent: _dockController,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+
+    _overlayController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 240),
+      reverseDuration: const Duration(milliseconds: 200),
+    )..addStatusListener(_onOverlayStatusChanged);
+
+    if (_shouldShowOverlay) {
+      _renderedOverlayTab = widget.narrowOverlayTab;
+      _overlayController.forward();
+    }
+  }
+
+  void _onOverlayStatusChanged(AnimationStatus status) {
+    if (status == AnimationStatus.dismissed &&
+        !_shouldShowOverlay &&
+        _renderedOverlayTab != null &&
+        mounted) {
+      setState(() => _renderedOverlayTab = null);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant CalculatorBodyWithDock oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    // 窗口宽窄变化时平滑展开/收起右侧停靠面板
+    if (widget.isDocked != oldWidget.isDocked) {
+      if (widget.isDocked) {
+        _dockController.forward();
+      } else {
+        _dockController.reverse();
+      }
+    }
+
+    // 窄屏底部弹层弹出/收起动画
+    if (_shouldShowOverlay) {
+      _renderedOverlayTab = widget.narrowOverlayTab;
+      _overlayController.forward();
+    } else if (_renderedOverlayTab != null) {
+      _overlayController.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _overlayController.removeStatusListener(_onOverlayStatusChanged);
+    _overlayController.dispose();
+    _dockAnimation.dispose();
+    _dockController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.sizeOf(context).width;
     final dockWidth = screenWidth >= 1024
@@ -761,45 +907,62 @@ class CalculatorBodyWithDock extends StatelessWidget {
       children: [
         Row(
           children: [
-            Expanded(child: mainContent),
-            if (isDocked)
-              SizedBox(
-                width: dockWidth,
-                child: HistoryMemoryPanel(
-                  historyItems: model.historyItems,
-                  memoryItems: model.memoryItems,
-                  showHistoryTab: showHistoryTab,
-                  hasError: hasError,
-                  allowMemoryMath: allowMemoryMath,
-                  onSelectHistory: model.loadHistoryAt,
-                  onRemoveHistory: model.removeHistoryAt,
-                  onClearHistory: model.clearHistory,
-                  onRecallMemory: model.memoryRecallAt,
-                  onAddMemory: model.memoryAddAt,
-                  onSubtractMemory: model.memorySubtractAt,
-                  onClearMemoryAt: model.memoryClearAt,
-                  onClearAllMemory: model.memoryClear,
-                ),
+            Expanded(child: widget.mainContent),
+            AnimatedBuilder(
+              animation: _dockAnimation,
+              builder: (context, child) {
+                final factor = _dockAnimation.value;
+                if (factor <= 0.001) {
+                  return const SizedBox.shrink();
+                }
+                return ClipRect(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: factor,
+                    child: Opacity(
+                      opacity: factor.clamp(0.0, 1.0),
+                      child: SizedBox(width: dockWidth, child: child),
+                    ),
+                  ),
+                );
+              },
+              child: HistoryMemoryPanel(
+                historyItems: widget.model.historyItems,
+                memoryItems: widget.model.memoryItems,
+                showHistoryTab: widget.showHistoryTab,
+                hasError: widget.hasError,
+                allowMemoryMath: widget.allowMemoryMath,
+                onSelectHistory: widget.model.loadHistoryAt,
+                onRemoveHistory: widget.model.removeHistoryAt,
+                onClearHistory: widget.model.clearHistory,
+                onRecallMemory: widget.model.memoryRecallAt,
+                onAddMemory: widget.model.memoryAddAt,
+                onSubtractMemory: widget.model.memorySubtractAt,
+                onClearMemoryAt: widget.model.memoryClearAt,
+                onClearAllMemory: widget.model.memoryClear,
               ),
+            ),
           ],
         ),
-        if (!isDocked && narrowOverlayTab != null && onDismissOverlay != null)
+        if (_renderedOverlayTab != null && widget.onDismissOverlay != null)
           Positioned.fill(
             child: NarrowHistoryMemoryOverlay(
-              activeTab: narrowOverlayTab!,
-              onDismiss: onDismissOverlay!,
-              historyItems: model.historyItems,
-              memoryItems: model.memoryItems,
-              hasError: hasError,
-              allowMemoryMath: allowMemoryMath,
-              onSelectHistory: model.loadHistoryAt,
-              onRemoveHistory: model.removeHistoryAt,
-              onClearHistory: model.clearHistory,
-              onRecallMemory: model.memoryRecallAt,
-              onAddMemory: model.memoryAddAt,
-              onSubtractMemory: model.memorySubtractAt,
-              onClearMemoryAt: model.memoryClearAt,
-              onClearAllMemory: model.memoryClear,
+              activeTab: _renderedOverlayTab!,
+              onDismiss: widget.onDismissOverlay!,
+              animation: _overlayController,
+              isActive: _shouldShowOverlay,
+              historyItems: widget.model.historyItems,
+              memoryItems: widget.model.memoryItems,
+              hasError: widget.hasError,
+              allowMemoryMath: widget.allowMemoryMath,
+              onSelectHistory: widget.model.loadHistoryAt,
+              onRemoveHistory: widget.model.removeHistoryAt,
+              onClearHistory: widget.model.clearHistory,
+              onRecallMemory: widget.model.memoryRecallAt,
+              onAddMemory: widget.model.memoryAddAt,
+              onSubtractMemory: widget.model.memorySubtractAt,
+              onClearMemoryAt: widget.model.memoryClearAt,
+              onClearAllMemory: widget.model.memoryClear,
             ),
           ),
       ],
