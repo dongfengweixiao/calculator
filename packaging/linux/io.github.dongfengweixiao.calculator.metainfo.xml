@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.dongfengweixiao.calculator</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Calculator</name>
+  <name xml:lang="zh-CN">计算器</name>
+  <summary>Cross-platform calculator powered by Microsoft's calculation engine</summary>
+  <summary xml:lang="zh-CN">基于微软计算引擎的跨平台计算器</summary>
+  <description>
+    <p>
+      A modern Flutter calculator built on Microsoft's open-source Windows Calculator engine,
+      supporting Standard, Scientific, Programmer, Date Calculation, and Unit Converter modes.
+    </p>
+    <p xml:lang="zh-CN">
+      基于微软开源计算器引擎与 Flutter 构建的跨平台计算器，支持标准、科学、程序员、日期计算以及多种单位换算模式。
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.dongfengweixiao.calculator.desktop</launchable>
+  <url type="homepage">https://github.com/dongfengweixiao/calculator</url>
+  <url type="bugtracker">https://github.com/dongfengweixiao/calculator/issues</url>
+  <developer id="io.github.dongfengweixiao">
+    <name>dongfengweixiao</name>
+  </developer>
+  <provides>
+    <binary>calculator</binary>
+  </provides>
+  <content_rating type="oars-1.1" />
+  <categories>
+    <category>Utility</category>
+    <category>Calculator</category>
+  </categories>
+</component>

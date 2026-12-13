@@ -1,0 +1,38 @@
+app-id: io.github.dongfengweixiao.calculator
+runtime: org.gnome.Platform
+runtime-version: '47'
+sdk: org.gnome.Sdk
+command: calculator
+
+finish-args:
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  - --share=network
+
+modules:
+  - name: calculator
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/calculator /app/bin
+      - cp -r bundle/* /app/calculator/
+      - chmod +x /app/calculator/calculator
+      - printf '#!/bin/sh\nexec /app/calculator/calculator "$@"\n' > /app/bin/calculator
+      - chmod +x /app/bin/calculator
+      - install -Dm644 io.github.dongfengweixiao.calculator.desktop /app/share/applications/io.github.dongfengweixiao.calculator.desktop
+      - install -Dm644 io.github.dongfengweixiao.calculator.metainfo.xml /app/share/metainfo/io.github.dongfengweixiao.calculator.metainfo.xml
+      - install -Dm644 logo.svg /app/share/icons/hicolor/scalable/apps/io.github.dongfengweixiao.calculator.svg
+      - install -Dm644 logo.png /app/share/icons/hicolor/512x512/apps/io.github.dongfengweixiao.calculator.png
+    sources:
+      - type: dir
+        path: bundle
+        dest: bundle
+      - type: file
+        path: io.github.dongfengweixiao.calculator.desktop
+      - type: file
+        path: io.github.dongfengweixiao.calculator.metainfo.xml
+      - type: file
+        path: logo.svg
+      - type: file
+        path: logo.png

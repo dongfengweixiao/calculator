@@ -1,0 +1,15 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Calculator
+Name[zh_CN]=计算器
+GenericName=Calculator
+GenericName[zh_CN]=计算器
+Comment=A cross-platform calculator powered by Microsoft's calculation engine
+Comment[zh_CN]=基于微软计算引擎的跨平台计算器
+Exec=calculator
+Icon=io.github.dongfengweixiao.calculator
+Terminal=false
+Categories=Utility;Calculator;
+StartupWMClass=io.github.dongfengweixiao.calculator
+Keywords=calculator;math;scientific;programmer;converter;计算器;科学;程序员;单位换算;
