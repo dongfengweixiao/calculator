@@ -14,12 +14,19 @@ extension _MaterialUiTextThemeChineseFont on TextTheme {
   }
 }
 
+Color _contrastingOnPrimary(Color color) =>
+    ThemeData.estimateBrightnessForColor(color) == Brightness.dark
+    ? Colors.white
+    : Colors.black;
+
 ThemeData createLightTheme({required Color color}) {
   final base = ColorScheme.fromSeed(
     seedColor: color,
     brightness: Brightness.light,
   );
   final colorScheme = base.copyWith(
+    primary: color,
+    onPrimary: _contrastingOnPrimary(color),
     surface: const Color(0xFFF3F3F3),
     surfaceContainerLowest: const Color(0xFFFFFFFF),
     surfaceContainerLow: const Color(0xFFFFFFFF),
@@ -37,6 +44,8 @@ ThemeData createDarkTheme({required Color color}) {
     brightness: Brightness.dark,
   );
   final colorScheme = base.copyWith(
+    primary: color,
+    onPrimary: _contrastingOnPrimary(color),
     surface: const Color(0xFF202020),
     surfaceContainerLowest: const Color(0xFF1C1C1C),
     surfaceContainerLow: const Color(0xFF3B3B3B),

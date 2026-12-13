@@ -1,4 +1,6 @@
 import 'package:calculator/common/page_ids.dart';
+import 'package:calculator/common/view/theme.dart';
+import 'package:calculator/common/view/ui_constants.dart';
 import 'package:calculator/core/services/calculator_service.dart';
 import 'package:calculator/core/services/input/keyboard_handler.dart';
 import 'package:calculator/core/services/input/paste_parser.dart';
@@ -1057,6 +1059,24 @@ void main() {
       final subscriptText = tester.widget<Text>(find.text('2'));
       expect(richText.textSpan?.style?.color, isNotNull);
       expect(subscriptText.style?.color, richText.textSpan?.style?.color);
+    });
+
+    test('createLightTheme and createDarkTheme apply exact custom accent color', () {
+      const green = Color(0xFF00AA55);
+      const yellow = Color(0xFFFFEE58);
+
+      final lightGreen = createLightTheme(color: green);
+      final darkGreen = createDarkTheme(color: green);
+      expect(lightGreen.colorScheme.primary, green);
+      expect(darkGreen.colorScheme.primary, green);
+      expect(lightGreen.colorScheme.onPrimary, Colors.white);
+
+      final lightYellow = createLightTheme(color: yellow);
+      expect(lightYellow.colorScheme.primary, yellow);
+      expect(lightYellow.colorScheme.onPrimary, Colors.black);
+
+      final defaultTheme = createLightTheme(color: kCalculatorAppDefaultColor);
+      expect(defaultTheme.colorScheme.primary, kCalculatorAppDefaultColor);
     });
   });
 }

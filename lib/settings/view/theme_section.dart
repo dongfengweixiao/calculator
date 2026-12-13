@@ -121,16 +121,24 @@ class ThemeSection extends StatelessWidget with WatchItMixin {
           if (useCustomThemeColor)
             ListTile(
               trailing: ElevatedButton.icon(
-                icon: Icon(Iconz.color),
+                icon: Icon(Iconz.color, color: color),
                 label: Text(l10n.selectColor),
                 onPressed: () async {
-                  // 仅在弹窗确认后持久化并刷新主题，避免拖拽色轮时每帧刷盘重建整棵 MaterialApp
+                  // 点击色块或色轮松手时通过 onColorChangeEnd 即时生效预览，
+                  // 避免拖拽每帧刷盘；取消时恢复原色，确认时持久化最终颜色
+                  final initialCustomColor = customThemeColor;
                   var draftColor = color;
                   final confirmed =
                       await ColorPicker(
                         color: draftColor,
                         onColorChanged: (Color newColor) =>
                             draftColor = newColor,
+                        onColorChangeEnd: (Color newColor) {
+                          draftColor = newColor;
+                          di<SettingsModel>().setCustomThemeColor(
+                            newColor.toARGB32(),
+                          );
+                        },
                         width: 40,
                         height: 40,
                         borderRadius: 4,
@@ -170,6 +178,7 @@ class ThemeSection extends StatelessWidget with WatchItMixin {
                         },
                       ).showPickerDialog(
                         context,
+                        barrierDismissible: false,
                         actionsPadding: const EdgeInsets.all(16),
                         constraints: const BoxConstraints(
                           minHeight: 480,
@@ -181,6 +190,8 @@ class ThemeSection extends StatelessWidget with WatchItMixin {
                     di<SettingsModel>().setCustomThemeColor(
                       draftColor.toARGB32(),
                     );
+                  } else {
+                    di<SettingsModel>().setCustomThemeColor(initialCustomColor);
                   }
                 },
               ),
