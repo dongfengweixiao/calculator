@@ -1,3 +1,5 @@
+import 'package:calculator/app/app_model.dart';
+import 'package:calculator/app/native_window_helper.dart';
 import 'package:calculator/app/view/routing_manager.dart';
 import 'package:calculator/common/page_ids.dart';
 import 'package:calculator/common/view/theme.dart';
@@ -1261,6 +1263,60 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.pumpAndSettle();
       expect(find.byType(HistoryMemoryPanel), findsNothing);
+    });
+  });
+
+  group('nativeapi integration (AppPreferences, AppInfo, Window helper)', () {
+    test('InMemoryAppPreferences persists typed values and supports remove', () async {
+      final prefs = InMemoryAppPreferences();
+      expect(prefs.getString('k_str'), isNull);
+      expect(prefs.getBool('k_bool'), isNull);
+      expect(prefs.getInt('k_int'), isNull);
+      expect(prefs.getDouble('k_dbl'), isNull);
+
+      await prefs.setString('k_str', 'standard');
+      await prefs.setBool('k_bool', true);
+      await prefs.setInt('k_int', 540);
+      await prefs.setDouble('k_dbl', 3.14);
+
+      expect(prefs.getString('k_str'), 'standard');
+      expect(prefs.getBool('k_bool'), isTrue);
+      expect(prefs.getInt('k_int'), 540);
+      expect(prefs.getDouble('k_dbl'), 3.14);
+
+      await prefs.remove('k_str');
+      expect(prefs.getString('k_str'), isNull);
+      prefs.dispose();
+    });
+
+    test('NativeAppPreferences round-trips and cleans up via nativeapi FFI', () async {
+      final prefs = NativeAppPreferences(scope: 'calculator_unit_test_tmp');
+      addTearDown(() async {
+        await prefs.remove('test_str');
+        await prefs.remove('test_bool');
+        await prefs.remove('test_int');
+        prefs.dispose();
+      });
+
+      await prefs.setString('test_str', 'scientific');
+      await prefs.setBool('test_bool', true);
+      await prefs.setInt('test_int', 420);
+
+      expect(prefs.getString('test_str'), 'scientific');
+      expect(prefs.getBool('test_bool'), isTrue);
+      expect(prefs.getInt('test_int'), 420);
+
+      await prefs.remove('test_str');
+      expect(prefs.getString('test_str'), isNull);
+    });
+
+    test('AppModel.resolveAppVersion and resolveCurrentWindow are test-safe', () {
+      final version = AppModel.resolveAppVersion();
+      expect(version, isNotEmpty);
+
+      // Headless unit test runner has no GUI window; helper must return null without throwing
+      final window = resolveCurrentWindow();
+      window?.dispose();
     });
   });
 }
