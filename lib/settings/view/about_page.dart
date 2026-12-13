@@ -1,7 +1,7 @@
 import 'package:flutter_it/flutter_it.dart';
 import 'package:github/github.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:nativeapi_flutter/nativeapi_flutter.dart';
 
 import '../../app/app_model.dart';
 import '../../app_config.dart';
@@ -13,6 +13,12 @@ import '../../extensions/build_context_x.dart';
 import '../../l10n/l10n.dart';
 
 const _kTileSize = 50.0;
+
+void _openExternalUrl(String url) {
+  final uri = Uri.tryParse(url);
+  if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) return;
+  UrlOpener.instance.open(uri.toString());
+}
 
 class AboutDialog extends StatelessWidget {
   const AboutDialog({super.key});
@@ -109,7 +115,7 @@ class _AboutPageState extends State<_AboutPage> {
                               child: InkWell(
                                 onTap: e.htmlUrl == null
                                     ? null
-                                    : () => launchUrl(Uri.parse(e.htmlUrl!)),
+                                    : () => _openExternalUrl(e.htmlUrl!),
                                 child: SizedBox.square(
                                   dimension: _kTileSize,
                                   child: e.avatarUrl == null
@@ -176,12 +182,7 @@ class _AboutPageState extends State<_AboutPage> {
                             text: e.key,
                             onTap: e.value == null
                                 ? null
-                                : () {
-                                    final maybe = Uri.tryParse(e.value!);
-                                    if (maybe != null) {
-                                      launchUrl(maybe);
-                                    }
-                                  },
+                                : () => _openExternalUrl(e.value!),
                             style: linkStyle,
                             maxLines: maxLines,
                           ),
@@ -202,7 +203,7 @@ class _AboutPageState extends State<_AboutPage> {
           ),
           child: TapAbleText(
             style: linkStyle,
-            onTap: () => launchUrl(Uri.parse(AppConfig.repoUrl)),
+            onTap: () => _openExternalUrl(AppConfig.repoUrl),
             text: context.l10n.copyrightNotice,
             maxLines: maxLines,
           ),

@@ -1,7 +1,6 @@
 import 'package:flutter_it/flutter_it.dart';
 import 'package:github/github.dart';
 import 'package:nativeapi_flutter/nativeapi_flutter.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 
 import 'app/always_on_top_controller.dart';
 import 'app/app_model.dart';
@@ -60,7 +59,6 @@ void registerDependencies() {
       NativeAppPreferences(),
       dispose: (p) => p.dispose(),
     )
-    ..registerSingletonAsync<PackageInfo>(PackageInfo.fromPlatform)
     ..registerSingleton<SettingsService>(
       SettingsService(preferences: di<AppPreferences>()),
       dispose: (s) async => s.dispose(),
@@ -89,14 +87,11 @@ void registerDependencies() {
       SettingsModel(service: di<SettingsService>()),
       dispose: (s) => s.dispose(),
     )
-    ..registerSingletonAsync<AppModel>(
-      () async {
-        return AppModel(
-          packageInfo: di<PackageInfo>(),
-          gitHub: GitHub(),
-        );
-      },
-      dependsOn: [PackageInfo],
+    ..registerSingleton<AppModel>(
+      AppModel(
+        version: AppModel.resolveAppVersion(),
+        gitHub: GitHub(),
+      ),
       dispose: (s) => s.dispose(),
     )
     ..registerSingleton<LicenseStore>(LicenseStore())
