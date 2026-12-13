@@ -4,6 +4,7 @@ import 'package:system_theme/system_theme.dart';
 
 import 'app/android_platform_bridge.dart';
 import 'app/view/calculator_app.dart';
+import 'app/view/splash_screen.dart';
 import 'common/view/ui_constants.dart';
 import 'extensions/target_platform_x.dart';
 import 'register.dart';
@@ -31,7 +32,21 @@ Future<void> main(List<String> args) async {
     preferences = results[0] as AppPreferences?;
   }
 
-  registerDependencies(preferences: preferences);
+  try {
+    registerDependencies(preferences: preferences);
+  } catch (error) {
+    runApp(
+      SplashScreen(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: SelectableText(error.toString()),
+          ),
+        ),
+      ),
+    );
+    return;
+  }
 
   runApp(const CalculatorApp());
 }
