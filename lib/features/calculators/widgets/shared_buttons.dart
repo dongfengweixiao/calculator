@@ -1,4 +1,3 @@
-import 'package:easy_rich_text/easy_rich_text.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_icons.dart';
@@ -28,6 +27,7 @@ class CalcButtonStyles {
     CalcButtonVariant variant = CalcButtonVariant.operator,
     Color? backgroundColor,
     Color? foregroundColor,
+    bool emphasized = false,
   }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -44,6 +44,21 @@ class CalcButtonStyles {
         if (isPressed) return base.withValues(alpha: 0.80);
         if (isHovered) return base.withValues(alpha: 0.90);
         return base;
+      }
+
+      if (emphasized && !isDisabled) {
+        final tintAlpha = isPressed
+            ? (isDark ? 0.22 : 0.14)
+            : isHovered
+            ? (isDark ? 0.18 : 0.11)
+            : (isDark ? 0.14 : 0.08);
+        final baseSurface = isDark
+            ? const Color(0xFF323232)
+            : const Color(0xFFF9F9F9);
+        return Color.alphaBlend(
+          colorScheme.primary.withValues(alpha: tintAlpha),
+          baseSurface,
+        );
       }
 
       if (backgroundColor != null) {
@@ -109,6 +124,12 @@ class CalcButtonStyles {
     BorderSide resolveSide(Set<WidgetState> states) {
       if (variant == CalcButtonVariant.accent) {
         return BorderSide.none;
+      }
+      if (emphasized && !states.contains(WidgetState.disabled)) {
+        return BorderSide(
+          color: colorScheme.primary.withValues(alpha: isDark ? 0.42 : 0.32),
+          width: 0.9,
+        );
       }
       final borderColor = isDark
           ? Colors.white.withValues(alpha: 0.065)
@@ -185,6 +206,8 @@ class CalcButton extends StatelessWidget {
   final CalcButtonVariant variant;
   final Color? backgroundColor;
   final Color? foregroundColor;
+  final bool emphasized;
+  final String? semanticsLabel;
 
   const CalcButton({
     super.key,
@@ -192,12 +215,14 @@ class CalcButton extends StatelessWidget {
     this.variant = CalcButtonVariant.operator,
     this.backgroundColor,
     this.foregroundColor,
+    this.emphasized = false,
+    this.semanticsLabel,
     required this.child,
   });
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.expand(
+    Widget button = SizedBox.expand(
       child: FilledButton(
         onPressed: onPressed,
         style: CalcButtonStyles.of(
@@ -205,10 +230,20 @@ class CalcButton extends StatelessWidget {
           variant: variant,
           backgroundColor: backgroundColor,
           foregroundColor: foregroundColor,
+          emphasized: emphasized,
         ),
         child: child,
       ),
     );
+    if (semanticsLabel != null) {
+      button = Semantics(
+        button: true,
+        enabled: onPressed != null,
+        label: semanticsLabel,
+        child: button,
+      );
+    }
+    return button;
   }
 }
 
@@ -222,12 +257,13 @@ class PercentButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
+      semanticsLabel: '%',
       child: const Icon(CalculatorIcons.percent, size: 16),
     );
   }
 }
 
-/// 左括号按钮
+/// 左括号按钮（使用内置 Text.rich 渲染下标计数，确保禁用态颜色自动继承）
 class OpenParenthesisButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final int count;
@@ -238,24 +274,33 @@ class OpenParenthesisButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
+      semanticsLabel: count == 0 ? '(' : '( $count',
       child: count == 0
           ? const Text('(', style: TextStyle(fontSize: 16))
           : Builder(
               builder: (innerContext) {
                 final fg = DefaultTextStyle.of(innerContext).style.color;
-                return EasyRichText(
-                  '($count',
-                  defaultStyle: TextStyle(fontSize: 16, color: fg),
-                  patternList: [
-                    EasyRichTextPattern(
-                      targetString: '$count',
-                      subScript: true,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
+                return Text.rich(
+                  TextSpan(
+                    text: '(',
+                    style: TextStyle(fontSize: 16, color: fg),
+                    children: [
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.bottom,
+                        child: Transform.translate(
+                          offset: const Offset(1, 2),
+                          child: Text(
+                            '$count',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: fg,
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 );
               },
             ),
@@ -273,6 +318,7 @@ class CloseParenthesisButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
+      semanticsLabel: ')',
       child: const Text(')', style: TextStyle(fontSize: 16)),
     );
   }
@@ -298,21 +344,27 @@ class BitFlipButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: TextButton(
-        onPressed: isEnabled ? onPressed : null,
-        style: CalcButtonStyles.subtle(context),
-        child: Text(
-          isChecked ? '1' : '0',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: !isEnabled
-                ? colorScheme.onSurface.withValues(alpha: 0.28)
-                : isChecked
-                ? colorScheme.primary
-                : colorScheme.onSurface,
+    return Semantics(
+      button: true,
+      enabled: isEnabled,
+      toggled: isChecked,
+      label: 'Bit $bitNumber: ${isChecked ? 1 : 0}',
+      child: SizedBox.expand(
+        child: TextButton(
+          onPressed: isEnabled ? onPressed : null,
+          style: CalcButtonStyles.subtle(context),
+          child: Text(
+            isChecked ? '1' : '0',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: !isEnabled
+                  ? colorScheme.onSurface.withValues(alpha: 0.28)
+                  : isChecked
+                  ? colorScheme.primary
+                  : colorScheme.onSurface,
+            ),
           ),
         ),
       ),
@@ -330,6 +382,7 @@ class InvertButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
+      semanticsLabel: '1/x',
       child: const Icon(CalculatorIcons.reciprocal, size: 17),
     );
   }
@@ -345,6 +398,7 @@ class XPower2Button extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
+      semanticsLabel: 'x²',
       child: const Icon(CalculatorIcons.square, size: 17),
     );
   }
@@ -360,6 +414,7 @@ class SquareRootButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
+      semanticsLabel: '√x',
       child: const Icon(CalculatorIcons.squareRoot, size: 17),
     );
   }
@@ -413,11 +468,19 @@ class MemStoreButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.expand(
-      child: TextButton(
-        onPressed: onPressed,
-        style: CalcButtonStyles.subtle(context),
-        child: const Icon(CalculatorIcons.memoryStore, size: 14),
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      label: 'MS',
+      child: Tooltip(
+        message: 'MS',
+        child: SizedBox.expand(
+          child: TextButton(
+            onPressed: onPressed,
+            style: CalcButtonStyles.subtle(context),
+            child: const Icon(CalculatorIcons.memoryStore, size: 14),
+          ),
+        ),
       ),
     );
   }
@@ -431,11 +494,19 @@ class MemoryPanelButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.expand(
-      child: TextButton(
-        onPressed: onPressed,
-        style: CalcButtonStyles.subtle(context),
-        child: const Icon(CalculatorIcons.showMemoryPanel, size: 14),
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      label: 'M',
+      child: Tooltip(
+        message: 'M',
+        child: SizedBox.expand(
+          child: TextButton(
+            onPressed: onPressed,
+            style: CalcButtonStyles.subtle(context),
+            child: const Icon(CalculatorIcons.showMemoryPanel, size: 14),
+          ),
+        ),
       ),
     );
   }

@@ -143,6 +143,7 @@ class DecimalSeparatorButton extends StatelessWidget {
     return CalcButton(
       onPressed: onPressed,
       variant: CalcButtonVariant.number,
+      semanticsLabel: '.',
       child: const Icon(CalculatorIcons.dot, size: 18),
     );
   }
@@ -159,6 +160,7 @@ class NegateButton extends StatelessWidget {
     return CalcButton(
       onPressed: onPressed,
       variant: CalcButtonVariant.number,
+      semanticsLabel: '±',
       child: const Icon(CalculatorIcons.negate, size: 18),
     );
   }

@@ -103,13 +103,18 @@ class DegreeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.expand(
-      child: TextButton(
-        onPressed: onPressed,
-        style: CalcButtonStyles.subtle(context),
-        child: const Text(
-          'DEG',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      label: 'DEG',
+      child: SizedBox.expand(
+        child: TextButton(
+          onPressed: onPressed,
+          style: CalcButtonStyles.subtle(context),
+          child: const Text(
+            'DEG',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+          ),
         ),
       ),
     );
@@ -124,13 +129,18 @@ class RadianButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.expand(
-      child: TextButton(
-        onPressed: onPressed,
-        style: CalcButtonStyles.subtle(context),
-        child: const Text(
-          'RAD',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      label: 'RAD',
+      child: SizedBox.expand(
+        child: TextButton(
+          onPressed: onPressed,
+          style: CalcButtonStyles.subtle(context),
+          child: const Text(
+            'RAD',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+          ),
         ),
       ),
     );
@@ -145,13 +155,18 @@ class GradsButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.expand(
-      child: TextButton(
-        onPressed: onPressed,
-        style: CalcButtonStyles.subtle(context),
-        child: const Text(
-          'GRAD',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      label: 'GRAD',
+      child: SizedBox.expand(
+        child: TextButton(
+          onPressed: onPressed,
+          style: CalcButtonStyles.subtle(context),
+          child: const Text(
+            'GRAD',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+          ),
         ),
       ),
     );
@@ -168,27 +183,33 @@ class FtoEButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return SizedBox.expand(
-      child: TextButton(
-        onPressed: onPressed,
-        style: CalcButtonStyles.subtle(context),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Text(
-              'F-E',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-            ),
-            Container(
-              height: 3,
-              width: 16,
-              margin: const EdgeInsets.only(top: 2),
-              decoration: BoxDecoration(
-                color: isActive ? colorScheme.primary : Colors.transparent,
-                borderRadius: BorderRadius.circular(1.5),
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      toggled: isActive,
+      label: 'F-E',
+      child: SizedBox.expand(
+        child: TextButton(
+          onPressed: onPressed,
+          style: CalcButtonStyles.subtle(context),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Text(
+                'F-E',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
               ),
-            ),
-          ],
+              Container(
+                height: 3,
+                width: 16,
+                margin: const EdgeInsets.only(top: 2),
+                decoration: BoxDecoration(
+                  color: isActive ? colorScheme.primary : Colors.transparent,
+                  borderRadius: BorderRadius.circular(1.5),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

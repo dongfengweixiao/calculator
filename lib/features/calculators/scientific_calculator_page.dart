@@ -188,7 +188,6 @@ class _ScientificCalculatorPageState extends State<ScientificCalculatorPage> {
                     onClear: _model.clear,
                     onClearEntry: _model.clearEntry,
                     onBackspace: _model.backspace,
-                    result: display,
                     onDigit: _model.inputDigit,
                     onDecimal: _model.inputDecimal,
                     onNegate: _model.inputNegate,

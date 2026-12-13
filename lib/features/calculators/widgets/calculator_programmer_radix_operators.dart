@@ -36,15 +36,12 @@ class CalculatorProgrammerRadixOperators extends StatefulWidget {
   final VoidCallback? onNand;
   final VoidCallback? onNor;
   final VoidCallback? onXor;
-  final VoidCallback? onBitShift;
 
   final VoidCallback? onRol;
   final VoidCallback? onRor;
   final VoidCallback? onClear;
   final VoidCallback? onClearEntry;
   final VoidCallback? onBackspace;
-  final VoidCallback? onRlc;
-  final String result;
   final VoidCallback? onOpenParen;
   final VoidCallback? onCloseParen;
   final VoidCallback? onPercent;
@@ -87,14 +84,11 @@ class CalculatorProgrammerRadixOperators extends StatefulWidget {
     this.onNand,
     this.onNor,
     this.onXor,
-    this.onBitShift,
     this.onRol,
     this.onRor,
     this.onClear,
     this.onClearEntry,
     this.onBackspace,
-    this.onRlc,
-    this.result = '0',
     this.onOpenParen,
     this.onCloseParen,
     this.openParenCount = 0,

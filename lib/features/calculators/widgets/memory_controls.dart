@@ -109,11 +109,19 @@ class ClearMemoryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.expand(
-      child: TextButton(
-        onPressed: onPressed,
-        style: CalcButtonStyles.subtle(context),
-        child: const Icon(CalculatorIcons.memoryClear, size: 14),
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      label: 'MC',
+      child: Tooltip(
+        message: 'MC',
+        child: SizedBox.expand(
+          child: TextButton(
+            onPressed: onPressed,
+            style: CalcButtonStyles.subtle(context),
+            child: const Icon(CalculatorIcons.memoryClear, size: 14),
+          ),
+        ),
       ),
     );
   }
@@ -127,11 +135,19 @@ class MemRecallButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.expand(
-      child: TextButton(
-        onPressed: onPressed,
-        style: CalcButtonStyles.subtle(context),
-        child: const Icon(CalculatorIcons.memoryRecall, size: 14),
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      label: 'MR',
+      child: Tooltip(
+        message: 'MR',
+        child: SizedBox.expand(
+          child: TextButton(
+            onPressed: onPressed,
+            style: CalcButtonStyles.subtle(context),
+            child: const Icon(CalculatorIcons.memoryRecall, size: 14),
+          ),
+        ),
       ),
     );
   }
@@ -145,11 +161,19 @@ class MemPlusButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.expand(
-      child: TextButton(
-        onPressed: onPressed,
-        style: CalcButtonStyles.subtle(context),
-        child: const Icon(CalculatorIcons.memoryAdd, size: 14),
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      label: 'M+',
+      child: Tooltip(
+        message: 'M+',
+        child: SizedBox.expand(
+          child: TextButton(
+            onPressed: onPressed,
+            style: CalcButtonStyles.subtle(context),
+            child: const Icon(CalculatorIcons.memoryAdd, size: 14),
+          ),
+        ),
       ),
     );
   }
@@ -163,11 +187,19 @@ class MemMinusButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.expand(
-      child: TextButton(
-        onPressed: onPressed,
-        style: CalcButtonStyles.subtle(context),
-        child: const Icon(CalculatorIcons.memorySubtract, size: 14),
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      label: 'M-',
+      child: Tooltip(
+        message: 'M-',
+        child: SizedBox.expand(
+          child: TextButton(
+            onPressed: onPressed,
+            style: CalcButtonStyles.subtle(context),
+            child: const Icon(CalculatorIcons.memorySubtract, size: 14),
+          ),
+        ),
       ),
     );
   }
@@ -181,11 +213,19 @@ class MemButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.expand(
-      child: TextButton(
-        onPressed: onPressed,
-        style: CalcButtonStyles.subtle(context),
-        child: const Icon(CalculatorIcons.memoryStore, size: 14),
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      label: 'MS',
+      child: Tooltip(
+        message: 'MS',
+        child: SizedBox.expand(
+          child: TextButton(
+            onPressed: onPressed,
+            style: CalcButtonStyles.subtle(context),
+            child: const Icon(CalculatorIcons.memoryStore, size: 14),
+          ),
+        ),
       ),
     );
   }
@@ -199,11 +239,19 @@ class MemoryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.expand(
-      child: TextButton(
-        onPressed: onPressed,
-        style: CalcButtonStyles.subtle(context),
-        child: const Icon(CalculatorIcons.showMemoryPanel, size: 14),
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      label: 'M',
+      child: Tooltip(
+        message: 'M',
+        child: SizedBox.expand(
+          child: TextButton(
+            onPressed: onPressed,
+            style: CalcButtonStyles.subtle(context),
+            child: const Icon(CalculatorIcons.showMemoryPanel, size: 14),
+          ),
+        ),
       ),
     );
   }

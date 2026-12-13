@@ -77,7 +77,7 @@ class AndButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
-      variant: CalcButtonVariant.number,
+      variant: CalcButtonVariant.operator,
       child: const Text('AND', style: TextStyle(fontSize: 13)),
     );
   }
@@ -93,7 +93,7 @@ class OrButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
-      variant: CalcButtonVariant.number,
+      variant: CalcButtonVariant.operator,
       child: const Text('OR', style: TextStyle(fontSize: 13)),
     );
   }
@@ -109,7 +109,7 @@ class NotButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
-      variant: CalcButtonVariant.number,
+      variant: CalcButtonVariant.operator,
       child: const Text('NOT', style: TextStyle(fontSize: 13)),
     );
   }
@@ -125,7 +125,7 @@ class NandButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
-      variant: CalcButtonVariant.number,
+      variant: CalcButtonVariant.operator,
       child: const Text('NAND', style: TextStyle(fontSize: 13)),
     );
   }
@@ -141,7 +141,7 @@ class NorButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
-      variant: CalcButtonVariant.number,
+      variant: CalcButtonVariant.operator,
       child: const Text('NOR', style: TextStyle(fontSize: 13)),
     );
   }
@@ -157,7 +157,7 @@ class XorButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
-      variant: CalcButtonVariant.number,
+      variant: CalcButtonVariant.operator,
       child: const Text('XOR', style: TextStyle(fontSize: 13)),
     );
   }

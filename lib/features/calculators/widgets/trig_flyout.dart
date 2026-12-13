@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_layout_grid/flutter_layout_grid.dart';
-import 'package:easy_rich_text/easy_rich_text.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../trig_types.dart';
@@ -40,12 +39,12 @@ class _TrigFlyoutState extends State<TrigFlyout> {
   };
 
   static const _invLabels = {
-    TrigBase.sin: 'sin-1',
-    TrigBase.cos: 'cos-1',
-    TrigBase.tan: 'tan-1',
-    TrigBase.sec: 'sec-1',
-    TrigBase.csc: 'csc-1',
-    TrigBase.cot: 'cot-1',
+    TrigBase.sin: 'sin⁻¹',
+    TrigBase.cos: 'cos⁻¹',
+    TrigBase.tan: 'tan⁻¹',
+    TrigBase.sec: 'sec⁻¹',
+    TrigBase.csc: 'csc⁻¹',
+    TrigBase.cot: 'cot⁻¹',
   };
 
   static const _hypLabels = {
@@ -58,12 +57,12 @@ class _TrigFlyoutState extends State<TrigFlyout> {
   };
 
   static const _invHypLabels = {
-    TrigBase.sin: 'sinh-1',
-    TrigBase.cos: 'cosh-1',
-    TrigBase.tan: 'tanh-1',
-    TrigBase.sec: 'sech-1',
-    TrigBase.csc: 'csch-1',
-    TrigBase.cot: 'coth-1',
+    TrigBase.sin: 'sinh⁻¹',
+    TrigBase.cos: 'cosh⁻¹',
+    TrigBase.tan: 'tanh⁻¹',
+    TrigBase.sec: 'sech⁻¹',
+    TrigBase.csc: 'csch⁻¹',
+    TrigBase.cot: 'coth⁻¹',
   };
 
   String _getLabel(TrigBase base) {
@@ -216,22 +215,10 @@ class _TrigFunctionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = Theme.of(context).colorScheme.onSurface;
     return CalcButton(
       onPressed: onPressed,
-      variant: CalcButtonVariant.number,
-      child: EasyRichText(
-        label,
-        patternList: [
-          EasyRichTextPattern(
-            targetString: '-1',
-            superScript: true,
-            matchWordBoundaries: false,
-            style: TextStyle(fontSize: 10, color: fg),
-          ),
-        ],
-        defaultStyle: TextStyle(fontSize: 13, color: fg),
-      ),
+      variant: CalcButtonVariant.operator,
+      child: Text(label, style: const TextStyle(fontSize: 13)),
     );
   }
 }

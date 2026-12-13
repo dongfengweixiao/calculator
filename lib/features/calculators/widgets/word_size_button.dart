@@ -32,13 +32,19 @@ class WordSizeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.expand(
-      child: TextButton(
-        onPressed: onChanged != null ? _cycle : null,
-        style: CalcButtonStyles.subtle(context),
-        child: Text(
-          _wordSizeLabel(currentSize),
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+    final label = _wordSizeLabel(currentSize);
+    return Semantics(
+      button: true,
+      enabled: onChanged != null,
+      label: label,
+      child: SizedBox.expand(
+        child: TextButton(
+          onPressed: onChanged != null ? _cycle : null,
+          style: CalcButtonStyles.subtle(context),
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+          ),
         ),
       ),
     );

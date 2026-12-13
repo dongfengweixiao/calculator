@@ -73,6 +73,7 @@ class DivideButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
+      semanticsLabel: '÷',
       child: const Icon(CalculatorIcons.divide, size: 17),
     );
   }
@@ -88,6 +89,7 @@ class MultiplyButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
+      semanticsLabel: '×',
       child: const Icon(CalculatorIcons.multiply, size: 17),
     );
   }
@@ -103,6 +105,7 @@ class MinusButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
+      semanticsLabel: '−',
       child: const Icon(CalculatorIcons.minus, size: 17),
     );
   }
@@ -118,6 +121,7 @@ class PlusButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
+      semanticsLabel: '+',
       child: const Icon(CalculatorIcons.plus, size: 17),
     );
   }
@@ -134,6 +138,7 @@ class EqualButton extends StatelessWidget {
     return CalcButton(
       onPressed: onPressed,
       variant: CalcButtonVariant.accent,
+      semanticsLabel: '=',
       child: const Icon(CalculatorIcons.equals, size: 17),
     );
   }

@@ -156,7 +156,6 @@ class _ProgrammerCalculatorPageState extends State<ProgrammerCalculatorPage> {
                               onClear: _model.clear,
                               onClearEntry: _model.clearEntry,
                               onBackspace: _model.backspace,
-                              result: display,
                               onPercent: _model.mod,
                               onNegate: _model.inputNegate,
                               onDivide: _model.divide,

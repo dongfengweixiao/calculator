@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wincalc_engine/wincalc_engine.dart';
 
@@ -96,6 +97,9 @@ class _CalculationResultState extends State<CalculationResult> {
     if (widget.onCopy == null && widget.onPaste == null) return;
     final l10n = context.l10n;
     final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final hasClipboardText =
+        widget.onPaste != null && await Clipboard.hasStrings();
+    if (!context.mounted) return;
     final selected = await showMenu<String>(
       context: context,
       position: RelativeRect.fromRect(
@@ -106,7 +110,11 @@ class _CalculationResultState extends State<CalculationResult> {
         if (widget.onCopy != null)
           PopupMenuItem<String>(value: 'copy', child: Text(l10n.copy)),
         if (widget.onPaste != null)
-          PopupMenuItem<String>(value: 'paste', child: Text(l10n.paste)),
+          PopupMenuItem<String>(
+            value: 'paste',
+            enabled: hasClipboardText,
+            child: Text(l10n.paste),
+          ),
       ],
     );
     if (selected == 'copy') {
@@ -155,13 +163,34 @@ class _CalculationResultState extends State<CalculationResult> {
     final textDirection = Directionality.of(context);
     final textScaler = MediaQuery.textScalerOf(context);
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onSecondaryTapDown: (details) =>
-          _showContextMenu(context, details.globalPosition),
-      onLongPressStart: (details) =>
-          _showContextMenu(context, details.globalPosition),
-      child: Padding(
+    return Semantics(
+      liveRegion: true,
+      label: displayText,
+      child: Focus(
+        onKeyEvent: (node, event) {
+          if (event is KeyDownEvent || event is KeyRepeatEvent) {
+            if (event.logicalKey == LogicalKeyboardKey.arrowLeft &&
+                _canScrollLeft) {
+              widget.onLeftButton?.call();
+              _scrollBy(120);
+              return KeyEventResult.handled;
+            }
+            if (event.logicalKey == LogicalKeyboardKey.arrowRight &&
+                _canScrollRight) {
+              widget.onRightButton?.call();
+              _scrollBy(-120);
+              return KeyEventResult.handled;
+            }
+          }
+          return KeyEventResult.ignored;
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onSecondaryTapDown: (details) =>
+              _showContextMenu(context, details.globalPosition),
+          onLongPressStart: (details) =>
+              _showContextMenu(context, details.globalPosition),
+          child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -255,6 +284,8 @@ class _CalculationResultState extends State<CalculationResult> {
           },
         ),
       ),
+    ),
+    ),
     );
   }
 }

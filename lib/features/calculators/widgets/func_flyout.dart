@@ -78,7 +78,7 @@ class AbsFlyoutButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
-      variant: CalcButtonVariant.number,
+      variant: CalcButtonVariant.operator,
       child: const Icon(CalculatorIcons.absoluteValue, size: 17),
     );
   }
@@ -94,7 +94,7 @@ class FloorButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
-      variant: CalcButtonVariant.number,
+      variant: CalcButtonVariant.operator,
       child: const Icon(CalculatorIcons.floor, size: 17),
     );
   }
@@ -110,7 +110,7 @@ class CeilButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
-      variant: CalcButtonVariant.number,
+      variant: CalcButtonVariant.operator,
       child: const Icon(CalculatorIcons.ceiling, size: 17),
     );
   }
@@ -126,7 +126,7 @@ class RandButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
-      variant: CalcButtonVariant.number,
+      variant: CalcButtonVariant.operator,
       child: const Text('rand', style: TextStyle(fontSize: 13)),
     );
   }
@@ -142,7 +142,7 @@ class DmsButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
-      variant: CalcButtonVariant.number,
+      variant: CalcButtonVariant.operator,
       child: const Icon(CalculatorIcons.dms, size: 17),
     );
   }
@@ -158,7 +158,7 @@ class DegreesButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
-      variant: CalcButtonVariant.number,
+      variant: CalcButtonVariant.operator,
       child: const Icon(CalculatorIcons.degrees, size: 17),
     );
   }

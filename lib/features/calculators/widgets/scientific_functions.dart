@@ -170,6 +170,8 @@ class CubeButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
+      emphasized: true,
+      semanticsLabel: 'x³',
       child: const Icon(CalculatorIcons.cube, size: 17),
     );
   }
@@ -185,6 +187,8 @@ class CubeRootButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
+      emphasized: true,
+      semanticsLabel: '∛x',
       child: const Icon(CalculatorIcons.cubeRoot, size: 17),
     );
   }
@@ -200,6 +204,8 @@ class YSquareRootButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
+      emphasized: true,
+      semanticsLabel: 'ʸ√x',
       child: const Icon(CalculatorIcons.yRoot, size: 17),
     );
   }
@@ -215,6 +221,8 @@ class TwoPowerXButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
+      emphasized: true,
+      semanticsLabel: '2ˣ',
       child: const Icon(CalculatorIcons.powerOf2, size: 17),
     );
   }
@@ -230,6 +238,8 @@ class LogBaseYButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
+      emphasized: true,
+      semanticsLabel: 'logᵧx',
       child: const Icon(CalculatorIcons.logBaseY, size: 17),
     );
   }
@@ -245,6 +255,8 @@ class PowerOfEButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
+      emphasized: true,
+      semanticsLabel: 'eˣ',
       child: const Icon(CalculatorIcons.powerOfE, size: 17),
     );
   }

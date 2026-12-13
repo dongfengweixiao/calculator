@@ -164,24 +164,3 @@ class _ScrollChevronButton extends StatelessWidget {
     );
   }
 }
-
-/// 表达式文本组件
-class ExpressionText extends StatelessWidget {
-  final String value;
-
-  const ExpressionText({super.key, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      value,
-      textAlign: TextAlign.right,
-      overflow: TextOverflow.visible,
-      maxLines: 1,
-      style: TextStyle(
-        fontSize: 14,
-        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62),
-      ),
-    );
-  }
-}

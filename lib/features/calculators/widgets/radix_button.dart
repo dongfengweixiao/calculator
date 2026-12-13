@@ -52,8 +52,12 @@ class RadixButton extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final isBin = radix == RadixType.bin;
 
-    return GestureDetector(
-      onSecondaryTapDown: (d) => _showContextMenu(context, d.globalPosition),
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: '$_label $value',
+      child: GestureDetector(
+        onSecondaryTapDown: (d) => _showContextMenu(context, d.globalPosition),
       onLongPressStart: (d) => _showContextMenu(context, d.globalPosition),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -129,6 +133,7 @@ class RadixButton extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }

@@ -64,6 +64,7 @@ class ClearEntryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
+      semanticsLabel: 'CE',
       child: const Text('CE', style: TextStyle(fontSize: 15)),
     );
   }
@@ -79,6 +80,7 @@ class ClearButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
+      semanticsLabel: 'C',
       child: const Text('C', style: TextStyle(fontSize: 15)),
     );
   }
@@ -94,6 +96,7 @@ class BackSpaceButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return CalcButton(
       onPressed: onPressed,
+      semanticsLabel: 'Backspace',
       child: const Icon(CalculatorIcons.backspace, size: 17),
     );
   }

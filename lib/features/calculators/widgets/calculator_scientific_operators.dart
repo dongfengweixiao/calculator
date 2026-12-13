@@ -39,9 +39,6 @@ class CalculatorScientificOperators extends StatefulWidget {
   final VoidCallback? onDms;
   final VoidCallback? onDegrees;
 
-  // Shift
-  final VoidCallback? onShift;
-
   // 常量
   final VoidCallback? onPi;
   final VoidCallback? onEuler;
@@ -75,7 +72,6 @@ class CalculatorScientificOperators extends StatefulWidget {
   final VoidCallback? onClear;
   final VoidCallback? onClearEntry;
   final VoidCallback? onBackspace;
-  final String result;
   final bool hasEntry;
   final bool hasError;
 
@@ -100,7 +96,6 @@ class CalculatorScientificOperators extends StatefulWidget {
     this.onRand,
     this.onDms,
     this.onDegrees,
-    this.onShift,
     this.onPi,
     this.onEuler,
     this.onOpenParenthesis,
@@ -125,7 +120,6 @@ class CalculatorScientificOperators extends StatefulWidget {
     this.onClear,
     this.onClearEntry,
     this.onBackspace,
-    this.result = '0',
     this.hasEntry = false,
     this.hasError = false,
     this.onDigit,
@@ -147,9 +141,16 @@ class _CalculatorScientificOperatorsState
     extends State<CalculatorScientificOperators> {
   bool _isShift = false;
 
+  @override
+  void didUpdateWidget(covariant CalculatorScientificOperators oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.hasError && _isShift) {
+      _isShift = false;
+    }
+  }
+
   void _toggleShift() {
     setState(() => _isShift = !_isShift);
-    widget.onShift?.call();
   }
 
   /// 点击 2nd 切换后的函数按钮时自动取消 2nd 状态（与微软计算器一致）
