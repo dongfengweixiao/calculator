@@ -45,8 +45,9 @@ dependencies:
   shared_preferences: ^2.5.6
   system_theme: ^3.3.0
   url_launcher: ^6.3.3
-  wincalc_engine: ^0.1.0
+  wincalc_engine: ^0.1.1
   window_manager: ^0.5.2
+  nativeapi_flutter: ^0.6.3
 
 dev_dependencies:
   flutter_lints: ^6.0.0
