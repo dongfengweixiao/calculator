@@ -53,10 +53,10 @@ void _configureMainWindow(Window window, AppPreferences prefs) {
 }
 
 /// Registers all Services, ViewModels and external dependencies
-void registerDependencies() {
+void registerDependencies({AppPreferences? preferences}) {
   di
     ..registerSingleton<AppPreferences>(
-      NativeAppPreferences(),
+      preferences ?? NativeAppPreferences(),
       dispose: (p) => p.dispose(),
     )
     ..registerSingleton<SettingsService>(

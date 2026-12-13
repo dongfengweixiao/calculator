@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_it/flutter_it.dart';
 import 'package:github/github.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nativeapi_flutter/nativeapi_flutter.dart';
 
+import '../../app/android_platform_bridge.dart';
 import '../../app/app_model.dart';
 import '../../app_config.dart';
 import '../../common/view/common_widgets.dart';
@@ -10,6 +13,7 @@ import '../../common/view/progress.dart';
 import '../../common/view/tapable_text.dart';
 import '../../common/view/ui_constants.dart';
 import '../../extensions/build_context_x.dart';
+import '../../extensions/target_platform_x.dart';
 import '../../l10n/l10n.dart';
 
 const _kTileSize = 50.0;
@@ -17,7 +21,11 @@ const _kTileSize = 50.0;
 void _openExternalUrl(String url) {
   final uri = Uri.tryParse(url);
   if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) return;
-  UrlOpener.instance.open(uri.toString());
+  if (UrlOpener.instance.isSupported()) {
+    UrlOpener.instance.open(uri.toString());
+  } else if (isAndroid) {
+    unawaited(AndroidPlatformBridge.openUrl(uri.toString()));
+  }
 }
 
 class AboutDialog extends StatelessWidget {

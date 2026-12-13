@@ -1,5 +1,8 @@
+import 'package:calculator/app/android_platform_bridge.dart';
 import 'package:calculator/app/app_model.dart';
 import 'package:calculator/app/native_window_helper.dart';
+import 'package:calculator/app/view/app_title_bar.dart';
+import 'package:calculator/app/view/desktop_home_page.dart';
 import 'package:calculator/app/view/routing_manager.dart';
 import 'package:calculator/common/page_ids.dart';
 import 'package:calculator/common/view/theme.dart';
@@ -1317,6 +1320,74 @@ void main() {
       // Headless unit test runner has no GUI window; helper must return null without throwing
       final window = resolveCurrentWindow();
       window?.dispose();
+    });
+
+    test('AndroidAppPreferences reads preloaded cache and writes through to bridge', () async {
+      final persisted = <String, String>{'themeIndex': '2'};
+      final prefs = AndroidAppPreferences(
+        initialValues: persisted,
+        onPersistSet: (k, v) async {
+          persisted[k] = v;
+          return true;
+        },
+        onPersistRemove: (k) async {
+          persisted.remove(k);
+          return true;
+        },
+      );
+
+      expect(prefs.getInt('themeIndex'), 2);
+      await prefs.setBool('useCustomThemeColor', true);
+      await prefs.setString('selectedPage', PageIDs.scientific);
+      expect(prefs.getBool('useCustomThemeColor'), isTrue);
+      expect(persisted['useCustomThemeColor'], 'true');
+      expect(persisted['selectedPage'], PageIDs.scientific);
+
+      await prefs.remove('selectedPage');
+      expect(prefs.getString('selectedPage'), isNull);
+      expect(persisted.containsKey('selectedPage'), isFalse);
+    });
+
+    testWidgets('DesktopHomePage omits AppTitleBar and applies SafeArea in mobile mode', (
+      tester,
+    ) async {
+      final calcService = CalculatorService();
+      final calcModel = CalculatorModel(service: calcService);
+      final routingManager = RoutingManager(initialPageId: PageIDs.standard);
+
+      if (di.isRegistered<CalculatorModel>()) {
+        await di.unregister<CalculatorModel>();
+      }
+      if (di.isRegistered<RoutingManager>()) {
+        await di.unregister<RoutingManager>();
+      }
+      di.registerSingleton<CalculatorModel>(calcModel);
+      di.registerSingleton<RoutingManager>(routingManager);
+      addTearDown(() async {
+        if (di.isRegistered<CalculatorModel>()) {
+          await di.unregister<CalculatorModel>();
+        }
+        if (di.isRegistered<RoutingManager>()) {
+          await di.unregister<RoutingManager>();
+        }
+        routingManager.dispose();
+        await calcModel.dispose();
+      });
+
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        _wrapWithApp(const DesktopHomePage(isDesktopOverride: false)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AppTitleBar), findsNothing);
+      expect(find.byType(SafeArea), findsAtLeastNWidgets(1));
+      expect(find.byType(AnnotatedRegion<SystemUiOverlayStyle>), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
     });
   });
 }
